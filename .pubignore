@@ -1,0 +1,12 @@
+# A .pubignore replaces .gitignore for publishing, so its entries are
+# repeated here.
+.dart_tool/
+pubspec.lock
+doc/api/
+coverage/
+.DS_Store
+
+# The NIST and Wycheproof vectors. They stay in the repository. The tests
+# that need them skip themselves when the files are missing.
+test/vectors/*.json
+test/vectors/wycheproof/

@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Keeps the pinned action commits current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # The package has no runtime dependencies. This covers the dev tools.
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
