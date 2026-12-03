@@ -56,6 +56,9 @@ jobs:
         with:
           sdk: stable
       - run: dart pub get
+      - name: Check the digests of the test vectors
+        working-directory: test/vectors
+        run: sha256sum -c SHA256SUMS
       - run: dart test --coverage-path=coverage/lcov.info
       - name: Require 99% line coverage of lib/
         run: dart run tool/check_coverage.dart coverage/lcov.info 99

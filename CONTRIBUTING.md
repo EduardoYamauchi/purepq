@@ -1,0 +1,67 @@
+# Contributing
+
+Thank you for looking at this. The most useful contribution is a review of
+the cryptographic code by someone who knows the field. A report of
+anything that looks wrong is welcome even without a fix.
+
+## Security problems
+
+Do not open a public issue. Follow [SECURITY.md](SECURITY.md).
+
+## Scope
+
+The package implements post-quantum algorithms that have a published
+standard, in pure Dart. A pull request that adds a runtime dependency,
+native code, a build hook or code generation will be declined, however
+well it is written. So will an algorithm without a final standard and
+public test vectors.
+
+## Before opening a pull request
+
+```sh
+dart pub get
+dart format lib example test tool
+dart analyze --fatal-infos
+dart test
+dart test -p chrome
+dart test -p chrome -c dart2wasm
+dart test --coverage-path=coverage/lcov.info
+dart run tool/check_coverage.dart coverage/lcov.info 99
+```
+
+CI checks formatting with Dart 3.12, the version the files were formatted
+with. The formatter's output changes between SDK releases, so a newer SDK
+may lay out a few files differently. Run `dart pub get` before formatting:
+the formatter reads the language version of the package from the resolved
+configuration.
+
+A change to `lib/` also needs:
+
+- Tests. CI fails when line coverage of `lib/` drops below 99%.
+- A citation. Functions name the section or algorithm of the standard they
+  implement. State only what the standard says. If something is a choice
+  of this package, say so.
+- Arithmetic that is correct on the web, where integers are doubles: no
+  intermediate value above 53 bits, no shift of a value above 32 bits and
+  no reliance on 64-bit wraparound.
+- No branch, array index, division or early exit that depends on a secret.
+  If the change touches code that handles secrets, run the timing check on
+  a quiet machine and include its output:
+
+  ```sh
+  dart compile exe tool/timing_check.dart -o /tmp/timing_check
+  /tmp/timing_check
+  ```
+
+- An entry in [CHANGELOG.md](CHANGELOG.md), and a line in the
+  [risk register](doc/SECURITY_REVIEW.md) if the change affects a risk.
+
+New test vectors go under `test/vectors/` with their source, commit and
+SHA-256 digest in [`test/vectors/README.md`](test/vectors/README.md).
+
+Everything in the repository is written in English.
+
+## Response times
+
+The project has one maintainer, so please be patient with larger reviews.
+If you would like to help maintain the package, say so in an issue.
