@@ -73,8 +73,8 @@ final class MlKem {
   /// Length in bytes of a ciphertext: 768, 1088 or 1568.
   int get ciphertextLength => _parameters.ciphertextLength;
 
-  /// Generates a fresh key pair from the platform's secure random number
-  /// generator (FIPS 203, algorithm 19).
+  /// Generates a fresh key pair from the random number generator of the
+  /// platform, `Random.secure()` (FIPS 203, algorithm 19).
   MlKemKeyPair generateKeyPair() =>
       keyPairFromSeed(secureRandomBytes(seedLength));
 
@@ -83,7 +83,7 @@ final class MlKem {
   /// The seed is the concatenation `d || z` of FIPS 203. Storing the seed
   /// instead of the decapsulation key is a compact way to keep a private
   /// key. The seed is as sensitive as the private key itself and must come
-  /// from a cryptographically secure random number generator.
+  /// from a cryptographic random number generator.
   ///
   /// The same seed gives a different key pair for each parameter set.
   ///

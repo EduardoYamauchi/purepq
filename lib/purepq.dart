@@ -1,4 +1,27 @@
 /// Post-quantum cryptography in pure Dart.
+///
+/// The library implements the two lattice standards NIST published in 2024,
+/// each in all of its parameter sets:
+///
+/// * [MlKem] for key establishment (FIPS 203): [MlKem.mlKem512],
+///   [MlKem.mlKem768] and [MlKem.mlKem1024].
+/// * [MlDsa] for digital signatures (FIPS 204): [MlDsa.mlDsa44],
+///   [MlDsa.mlDsa65] and [MlDsa.mlDsa87].
+///
+/// Each algorithm has one implementation that takes the parameter set as
+/// data, so the three strengths share every line of code.
+///
+/// All byte inputs and outputs are `Uint8List`. Keys, ciphertexts and
+/// signatures are the raw byte strings the standards define. The package
+/// does not read or write PEM or DER files.
+///
+/// Data that fails a cryptographic check raises a [PurePqException]. Misuse
+/// of the API, such as a seed of the wrong length, raises an [ArgumentError].
+/// [MlDsa.verify] is the exception: it reports every malformed input as
+/// `false`.
+///
+/// This library has not been audited and is not FIPS 140-3 validated. Read
+/// the limitations in the README before relying on it.
 library;
 
 export 'src/errors.dart';

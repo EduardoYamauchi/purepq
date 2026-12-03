@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 final Random _secureRandom = Random.secure();
 
-/// Returns [length] bytes drawn from the platform's cryptographically secure
-/// random number generator.
+/// Returns [length] bytes drawn from the cryptographic random number
+/// generator of the platform, `Random.secure()`.
 ///
 /// Throws [UnsupportedError] on platforms that cannot provide one.
 Uint8List secureRandomBytes(int length) {

@@ -64,8 +64,8 @@ final class MlDsa {
   /// Length in bytes of a signature: 2420, 3309 or 4627.
   int get signatureLength => _parameters.signatureLength;
 
-  /// Generates a fresh key pair from the platform's secure random number
-  /// generator (FIPS 204, algorithm 1).
+  /// Generates a fresh key pair from the random number generator of the
+  /// platform, `Random.secure()` (FIPS 204, algorithm 1).
   MlDsaKeyPair generateKeyPair() =>
       keyPairFromSeed(secureRandomBytes(seedLength));
 
@@ -73,7 +73,7 @@ final class MlDsa {
   ///
   /// Storing the seed instead of the private key is a compact way to keep a
   /// signing key. The seed is as sensitive as the private key itself and
-  /// must come from a cryptographically secure random number generator.
+  /// must come from a cryptographic random number generator.
   ///
   /// The same seed gives a different key pair for each parameter set.
   ///
