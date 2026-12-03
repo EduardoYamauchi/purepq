@@ -13,7 +13,7 @@ import 'package:test/test.dart';
 void main() {
   final divisionOperator = RegExp('%|~/');
 
-  for (final directory in ['lib/src/mlkem']) {
+  for (final directory in ['lib/src/mlkem', 'lib/src/mldsa']) {
     test('$directory has no division or remainder operator', () {
       final files = Directory(directory)
           .listSync()
