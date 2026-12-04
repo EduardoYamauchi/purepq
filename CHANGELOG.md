@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The informational timing job of CI logs the processor of the runner and
+  reports a flagged case as a warning on the run. Before, a flagged case
+  showed the job as failed while the run stayed green.
 - Fuzzing of every function that decodes outside data, in
   `test/fuzz/decoder_fuzz_test.dart`: about 9,400 damaged inputs per run
   on the Dart VM, JavaScript and WebAssembly. A run of 469,500 inputs
