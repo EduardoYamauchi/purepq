@@ -10,9 +10,9 @@ or removed.
 - `SecP384r1MlKem1024` and the two classes it returns stay experimental
   and outside that promise. They were checked against OpenSSL, but no TLS
   handshake was run with them and one timing finding concerns P-384.
-- The version number is a promise about the API. The risk register is
-  unchanged: no independent review, no FIPS 140-3 validation, and two
-  timing findings that are open without an identified cause.
+- The version number is a promise about the API. The risk register in
+  `doc/SECURITY_REVIEW.md` is unchanged, and every risk in it keeps the
+  status it had in 0.1.0-dev.2.
 
 ## 0.1.0-dev.2
 

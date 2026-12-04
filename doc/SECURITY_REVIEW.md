@@ -8,8 +8,7 @@ real picture.
 Last updated: 2026-12-04, for version 1.0.0.
 
 Version 1.0.0 promises a stable API and nothing else. It was released
-with every risk below in the state the table shows, including the two
-timing findings that are open and the missing independent review.
+with every risk below in the state the table shows.
 
 ## What was checked
 
