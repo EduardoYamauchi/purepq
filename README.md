@@ -3,6 +3,12 @@
 Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
 (FIPS 204) in every parameter set, with no dependencies.
 
+[![pub.dev](https://img.shields.io/pub/v/purepq?logo=dart&label=pub.dev&include_prereleases)](https://pub.dev/packages/purepq)
+[![pub points](https://img.shields.io/pub/points/purepq?logo=dart&label=pub%20points)](https://pub.dev/packages/purepq/score)
+[![CI](https://github.com/EduardoYamauchi/purepq/actions/workflows/ci.yml/badge.svg)](https://github.com/EduardoYamauchi/purepq/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/EduardoYamauchi/purepq/badge)](https://securityscorecards.dev/viewer/?uri=github.com/EduardoYamauchi/purepq)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 - **Both lattice standards, all six parameter sets.** ML-KEM-512, ML-KEM-768
   and ML-KEM-1024 for key establishment. ML-DSA-44, ML-DSA-65 and ML-DSA-87
   for signatures.
@@ -449,7 +455,9 @@ dependencies are `test` and `lints`.
 `pubspec.yaml` gains a runtime dependency, if a source file under `lib/`
 imports anything other than `dart:math`, `dart:typed_data` and the package
 itself, or if a build hook, native source or binary appears. The GitHub
-Actions used by CI are pinned to commit hashes.
+Actions used by CI are pinned to commit hashes. The
+[OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/EduardoYamauchi/purepq)
+checks run on the repository every week and on every push.
 
 ## Design notes
 

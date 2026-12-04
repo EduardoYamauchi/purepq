@@ -293,7 +293,10 @@ available on request and does not have that protection.
 ### R-08 Compromise of the release pipeline
 
 The package has no runtime dependencies, and a test fails if one is added.
-The GitHub Actions of the CI workflow are pinned to commit hashes.
+The GitHub Actions of the workflows are pinned to commit hashes. The
+OpenSSF Scorecard checks run on the repository every week and on every
+push to `main`, and
+[the result is public](https://securityscorecards.dev/viewer/?uri=github.com/EduardoYamauchi/purepq).
 
 Releases are published by `.github/workflows/publish.yml` when a version
 tag is pushed: CI gets a short-lived OIDC token that pub.dev accepts for

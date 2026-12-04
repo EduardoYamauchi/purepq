@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The OpenSSF Scorecard checks run on the repository every week and on
+  every push to `main`, and the README shows the result.
 - The informational timing job of CI logs the processor of the runner and
   reports a flagged case as a warning on the run. Before, a flagged case
   showed the job as failed while the run stayed green.
