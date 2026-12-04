@@ -18,6 +18,10 @@
 //   ./timing_check
 //
 // The exit code is 1 if a case is flagged or the control is not.
+//
+// `./timing_check --diagnose` measures the cases that a run has flagged so
+// far five times each, next to variations that narrow down where a
+// difference comes from. It always exits with 0.
 
 import 'dart:io';
 import 'dart:math';
@@ -593,21 +597,197 @@ List<TimingCase> buildCases() {
   return cases;
 }
 
-void main() {
+/// The cases of `--diagnose`: the two cases that a run has flagged so far,
+/// each next to variations that narrow down where a difference comes from.
+///
+/// * A null case gives both classes random input. It must not be flagged,
+///   or the method itself is in doubt.
+/// * A fixed case compares one random input with many. If it is flagged
+///   the time depends on the value in general. If only the all-zero case
+///   is flagged, the difference is tied to zeros.
+/// * For the ML-KEM reduction, a case runs the loop of the test without
+///   the reduction, to tell the function from the loop around it.
+List<TimingCase> buildDiagnosis() {
+  final cases = <TimingCase>[];
+
+  {
+    final fixed = Int32List.fromList([
+      for (var i = 0; i < 4096; i++) random.nextInt(1 << 25),
+    ]);
+    final values = Int32List(4096);
+    void Function(int) fill(int Function(int inputClass, int i, int value) f) =>
+        (inputClass) {
+          for (var i = 0; i < values.length; i++) {
+            values[i] = f(inputClass, i, random.nextInt(1 << 25));
+          }
+        };
+    void reduceAll() {
+      var sum = 0;
+      for (var round = 0; round < 8; round++) {
+        for (var i = 0; i < values.length; i++) {
+          sum += kemReduce(values[i]);
+        }
+      }
+      sink ^= sum;
+    }
+
+    cases
+      ..add(
+        TimingCase(
+          'ML-KEM reduction modulo q',
+          classA: 'all zero',
+          classB: 'random',
+          samples: 20000,
+          prepare: fill((inputClass, i, value) => inputClass == 0 ? 0 : value),
+          run: reduceAll,
+        ),
+      )
+      ..add(
+        TimingCase(
+          'ML-KEM reduction modulo q, fixed case',
+          classA: 'one fixed random input',
+          classB: 'random',
+          samples: 20000,
+          prepare: fill(
+            (inputClass, i, value) => inputClass == 0 ? fixed[i] : value,
+          ),
+          run: reduceAll,
+        ),
+      )
+      ..add(
+        TimingCase(
+          'ML-KEM reduction modulo q, null case',
+          classA: 'random',
+          classB: 'random',
+          samples: 20000,
+          prepare: fill((inputClass, i, value) => value),
+          run: reduceAll,
+        ),
+      )
+      ..add(
+        TimingCase(
+          'The loop of the ML-KEM reduction case without the reduction',
+          classA: 'all zero',
+          classB: 'random',
+          samples: 20000,
+          prepare: fill((inputClass, i, value) => inputClass == 0 ? 0 : value),
+          run: () {
+            var sum = 0;
+            for (var round = 0; round < 8; round++) {
+              for (var i = 0; i < values.length; i++) {
+                sum += values[i];
+              }
+            }
+            sink ^= sum;
+          },
+        ),
+      );
+  }
+
+  {
+    P384Element randomElement() {
+      // The top byte is cleared, which keeps the value below p.
+      final element = p384FromBytes(randomBytes(48)..[0] = 0, 0);
+      p384ToMontgomery(element, element);
+      return element;
+    }
+
+    final elements = [for (var i = 0; i < 33; i++) randomElement()];
+    final zero = P384Element(p384Limbs);
+    final left = P384Element(p384Limbs);
+    final right = P384Element(p384Limbs);
+    final product = P384Element(p384Limbs);
+    void Function(int) load(P384Element? classA) => (inputClass) {
+      final a = elements[1 + random.nextInt(32)];
+      final b = elements[1 + random.nextInt(32)];
+      final useA = inputClass == 0 && classA != null;
+      for (var i = 0; i < p384Limbs; i++) {
+        left[i] = useA ? classA[i] : a[i];
+        right[i] = useA ? classA[i] : b[i];
+      }
+    };
+    void multiplyAndSquare() {
+      for (var round = 0; round < 32; round++) {
+        p384Multiply(product, left, right);
+        p384Square(product, product);
+        sink ^= product[0];
+      }
+    }
+
+    cases
+      ..add(
+        TimingCase(
+          'P-384 field multiplication and squaring',
+          classA: 'all zero',
+          classB: 'random elements',
+          samples: 20000,
+          prepare: load(zero),
+          run: multiplyAndSquare,
+        ),
+      )
+      ..add(
+        TimingCase(
+          'P-384 field multiplication and squaring, fixed case',
+          classA: 'one fixed random element',
+          classB: 'random elements',
+          samples: 20000,
+          prepare: load(elements[0]),
+          run: multiplyAndSquare,
+        ),
+      )
+      ..add(
+        TimingCase(
+          'P-384 field multiplication and squaring, null case',
+          classA: 'random elements',
+          classB: 'random elements',
+          samples: 20000,
+          prepare: load(null),
+          run: multiplyAndSquare,
+        ),
+      );
+  }
+
+  return cases;
+}
+
+/// How often `--diagnose` measures each of its cases.
+const int diagnosisRepetitions = 5;
+
+String describeResult(TimingResult result) {
+  final difference =
+      100 * (result.meanA - result.meanB) / ((result.meanA + result.meanB) / 2);
+  return 't = ${result.t.toStringAsFixed(2).padLeft(7)}   '
+      'difference = ${difference.toStringAsFixed(3)}%';
+}
+
+void main(List<String> arguments) {
   stdout
     ..writeln('Statistical timing check, threshold |t| < $threshold')
     ..writeln('${Platform.operatingSystem} ${Platform.version}')
     ..writeln();
+
+  if (arguments.contains('--diagnose')) {
+    // Informational: every case is measured several times and the exit
+    // code is always 0.
+    for (final timingCase in buildDiagnosis()) {
+      stdout
+        ..writeln(timingCase.name)
+        ..writeln('  ${timingCase.classA} against ${timingCase.classB}');
+      for (var i = 0; i < diagnosisRepetitions; i++) {
+        final result = measure(timingCase);
+        final verdict = result.t.abs() >= threshold ? 'flagged' : 'ok';
+        stdout.writeln('  ${describeResult(result)}   $verdict');
+      }
+    }
+    stdout.writeln('sink: $sink');
+    return;
+  }
 
   var failed = false;
   for (final timingCase in buildCases()) {
     final result = measure(timingCase);
     final flagged = result.t.abs() >= threshold;
     if (!timingCase.isPublic && flagged != timingCase.isControl) failed = true;
-    final difference =
-        100 *
-        (result.meanA - result.meanB) /
-        ((result.meanA + result.meanB) / 2);
     final String verdict;
     if (timingCase.isControl) {
       verdict = flagged ? 'flagged, as expected' : 'NOT FLAGGED';
@@ -619,10 +799,7 @@ void main() {
     stdout
       ..writeln(timingCase.name)
       ..writeln('  ${timingCase.classA} against ${timingCase.classB}')
-      ..writeln(
-        '  t = ${result.t.toStringAsFixed(2).padLeft(7)}   '
-        'difference = ${difference.toStringAsFixed(3)}%   $verdict',
-      );
+      ..writeln('  ${describeResult(result)}   $verdict');
   }
 
   stdout

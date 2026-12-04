@@ -96,6 +96,12 @@ jobs:
           elif [ "$status" -ne 0 ]; then
             exit "$status"
           fi
+      # The open findings of doc/SECURITY_REVIEW.md: measures the two cases
+      # that a run has flagged five times each on this processor, next to
+      # null cases and variations. This step always exits with 0 and is
+      # there to be read.
+      - name: Repeat the cases with an open finding
+        run: ./timing_check --diagnose
 
   test:
     name: Test (Dart ${{ matrix.sdk }})
