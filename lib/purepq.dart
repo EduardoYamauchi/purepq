@@ -24,8 +24,8 @@
 /// [MlDsa.verify] is the exception: it reports every malformed input as
 /// `false`.
 ///
-/// This library has not been audited and is not FIPS 140-3 validated. Read
-/// the limitations in the README before relying on it.
+/// This library is not FIPS 140-3 validated. Read the limitations in the
+/// README before relying on it.
 library;
 
 export 'src/errors.dart';

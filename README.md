@@ -18,8 +18,8 @@ Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
 - **One experimental hybrid.** SecP384r1MLKEM1024 from RFC 10024, which
   combines ECDH on P-384 with ML-KEM-1024.
 
-This package has not been reviewed by an independent party and is not
-FIPS 140-3 validated. Read [What is not covered](#what-is-not-covered) and
+This package is not FIPS 140-3 validated. Read
+[What is not covered](#what-is-not-covered) and
 [Security notes](#security-notes) before you rely on it.
 
 ## Quick start
