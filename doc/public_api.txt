@@ -1,0 +1,86 @@
+# Public API of package:purepq/purepq.dart.
+#
+# Written by `dart run tool/api_snapshot.dart --write`. Do not edit by hand.
+# CI compares this file with the source. A difference means the public API
+# changed: check that the change is intended, then update this file in the
+# same commit. Removing or changing a line is a breaking change.
+
+final class InvalidCiphertextException extends PurePqException
+  const InvalidCiphertextException(super.message)
+
+final class InvalidKeyException extends PurePqException
+  const InvalidKeyException(super.message)
+
+final class MlDsa
+  MlDsaKeyPair generateKeyPair()
+  MlDsaKeyPair keyPairFromPrivateKey(Uint8List privateKey)
+  MlDsaKeyPair keyPairFromSeed(Uint8List seed)
+  static const int maxContextLength = 255
+  static const MlDsa mlDsa44 = MlDsa._(DsaParameters.mlDsa44)
+  static const MlDsa mlDsa65 = MlDsa._(DsaParameters.mlDsa65)
+  static const MlDsa mlDsa87 = MlDsa._(DsaParameters.mlDsa87)
+  String get name
+  int get privateKeyLength
+  int get publicKeyLength
+  static const int seedLength = dsaSeedLength
+  Uint8List sign(Uint8List privateKey, Uint8List message, {Uint8List? context, bool deterministic = false})
+  int get signatureLength
+  String toString()
+  static const List<MlDsa> values = [mlDsa44, mlDsa65, mlDsa87]
+  bool verify(Uint8List publicKey, Uint8List message, Uint8List signature, {Uint8List? context})
+
+final class MlDsaKeyPair
+  final MlDsa parameterSet
+  final Uint8List privateKey
+  final Uint8List publicKey
+  final Uint8List? seed
+
+final class MlKem
+  int get ciphertextLength
+  Uint8List decapsulate(Uint8List decapsulationKey, Uint8List ciphertext)
+  int get decapsulationKeyLength
+  MlKemEncapsulation encapsulate(Uint8List encapsulationKey)
+  int get encapsulationKeyLength
+  MlKemKeyPair generateKeyPair()
+  MlKemKeyPair keyPairFromDecapsulationKey(Uint8List decapsulationKey)
+  MlKemKeyPair keyPairFromSeed(Uint8List seed)
+  static const MlKem mlKem1024 = MlKem._(KemParameters.mlKem1024)
+  static const MlKem mlKem512 = MlKem._(KemParameters.mlKem512)
+  static const MlKem mlKem768 = MlKem._(KemParameters.mlKem768)
+  String get name
+  static const int seedLength = 64
+  static const int sharedSecretLength = kemSymmetricLength
+  String toString()
+  static const List<MlKem> values = [mlKem512, mlKem768, mlKem1024]
+
+final class MlKemEncapsulation
+  final Uint8List ciphertext
+  final Uint8List sharedSecret
+
+final class MlKemKeyPair
+  final Uint8List decapsulationKey
+  final Uint8List encapsulationKey
+  final MlKem parameterSet
+  final Uint8List? seed
+
+sealed class PurePqException implements Exception
+  const PurePqException(this.message)
+  final String message
+  String toString()
+
+abstract final class SecP384r1MlKem1024
+  static const int clientShareLength = SecP384r1MlKem1024Internal.clientShareLength
+  static Uint8List finish(SecP384r1MlKem1024ClientKey clientKey, Uint8List serverShare)
+  static SecP384r1MlKem1024ClientKey generateClientKey()
+  static const String name = 'SecP384r1MLKEM1024'
+  static SecP384r1MlKem1024Response respond(Uint8List clientShare)
+  static const int serverShareLength = SecP384r1MlKem1024Internal.serverShareLength
+  static const int sharedSecretLength = SecP384r1MlKem1024Internal.sharedSecretLength
+  static const int tlsSupportedGroup = 0x11ed
+
+final class SecP384r1MlKem1024ClientKey
+  final Uint8List share
+
+final class SecP384r1MlKem1024Response
+  final Uint8List share
+  final Uint8List sharedSecret

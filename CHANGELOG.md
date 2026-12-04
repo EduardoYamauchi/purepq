@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `doc/public_api.txt` lists the public API with full signatures.
+  `tool/api_snapshot.dart` writes it, and a test and a CI step fail when
+  the source and the snapshot disagree. The API of a development release
+  may still change. The snapshot makes each change a visible edit.
+
 Security:
 
 - A bit that depends on a secret is no longer multiplied by the value it
