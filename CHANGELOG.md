@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `tool/benchmark.dart` times every public operation at every parameter
+  set. The README has a Speed section with the numbers of an Apple M2 Max
+  and the same operations in OpenSSL 3.6.5 for scale.
+- The README shows four charts: sizes, speed, the timing check of eight CI
+  runs and a summary of what is checked and what is not.
+  `tool/build_charts.py` draws them, and the published package leaves the
+  images out.
 - The OpenSSF Scorecard checks run on the repository every week and on
   every push to `main`, and the README shows the result.
 - The informational timing job of CI logs the processor of the runner and

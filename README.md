@@ -215,6 +215,12 @@ Sizes in bytes, from table 3 of FIPS 203 and table 2 of FIPS 204.
 
 An ML-KEM shared secret is 32 bytes in every parameter set.
 
+![Bar chart of sizes in bytes on a linear scale. ML-KEM encapsulation key 800, 1,184 and 1,568. ML-KEM ciphertext 768, 1,088 and 1,568. ML-DSA public key 1,312, 1,952 and 2,592. ML-DSA signature 2,420, 3,309 and 4,627. Each share of the hybrid 1,665.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/sizes-dark.png)
+
+A share of the hybrid is 1665 bytes in both directions: a P-384 point of
+97 bytes followed by the ML-KEM-1024 encapsulation key or ciphertext of
+1568 bytes.
+
 ## What is tested
 
 Every count below is a case that runs and passes on the Dart VM, compiled to
@@ -350,17 +356,17 @@ comes from, the commit it was taken at and its SHA-256 digest.
 - **Key files.** No PEM, DER, PKCS #8 or SubjectPublicKeyInfo. Keys are the
   raw bytes of the standards.
 - **Erasing keys from memory.** Dart has no way to guarantee it.
-- **Fuzzing.** The decoders are tested with vectors and hand-written
-  malformed inputs. There is no fuzzer.
+- **Coverage-guided fuzzing.** The decoders are fed damaged inputs from a
+  generator that knows the formats. No fuzzer searches for inputs that
+  reach new code.
 - **Phones and Node.js.** The tests ran on macOS on an Apple M2 Max and in
   Chrome. Nothing was run on a phone, on another processor or under
   Node.js.
 - **The oldest supported SDK.** The package declares Dart 3.9 as its minimum
   and CI is set up to test it. Locally the tests ran with Dart 3.12 only.
-- **Speed.** There are no benchmark numbers yet. A pure Dart implementation
-  is slower than a native library. The P-384 scalar multiplication is a
-  plain Montgomery ladder and took tens of milliseconds on the test
-  machine, and a hybrid exchange needs four of them.
+- **Speed of a native library.** OpenSSL was 5 to 18 times faster on the
+  test machine. The P-384 scalar multiplication is a plain Montgomery
+  ladder, and a hybrid exchange needs four of them. See [Speed](#speed).
 
 ## Security notes
 
@@ -370,6 +376,8 @@ found no dependence on secrets in 21 of 22 operations and flagged one in
 one run of three. Neither is a guarantee. The
 [risk register](doc/SECURITY_REVIEW.md) lists the known weaknesses with
 their status.
+
+![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 22 operations, decoders fuzzed with 9,400 inputs, no division on secrets, public API pinned by a snapshot. Not yet: independent review, FIPS 140-3 validation, an exchange with another implementation, two open timing findings, a known answer for the hybrid, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
 
 ### Timing
 
@@ -417,6 +425,11 @@ repeated measurements of each case on two processor models were not
 flagged. No cause is identified, and both findings are open. The
 [risk register](doc/SECURITY_REVIEW.md#measurements-on-ci-runners) has
 the numbers.
+
+![Dot plot of the t statistic of the timing check in eight CI runs. The secret-dependent cases stay below the threshold of 4.5, except the P-384 field multiplication, which is above it in two runs, at 6.58 and 38.12. The four cases on public data reach 286. The control with an early exit is between 1,200 and 20,000.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/timing-dark.png)
+
+The chart shows the eight CI runs. The table below is the measurement on
+the M2.
 
 | Operation | Classes | Result |
 | --- | --- | --- |
@@ -468,6 +481,63 @@ itself, or if a build hook, native source or binary appears. The GitHub
 Actions used by CI are pinned to commit hashes. The
 [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/EduardoYamauchi/purepq)
 checks run on the repository every week and on every push.
+
+## Speed
+
+Measured on an Apple M2 Max with macOS 27.2.1 and Dart 3.12.0, compiled
+ahead of time, on 2026-12-04. Each operation is timed call by call for
+about one second. Lower is better.
+
+![Dot plot of time per operation on a log scale for every parameter set of ML-KEM and ML-DSA and for the three steps of the hybrid. The same numbers are in the tables below.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/speed-dark.png)
+
+| Operation | ML-KEM-512 | ML-KEM-768 | ML-KEM-1024 |
+| --- | --- | --- | --- |
+| Key generation | 0.20 ms | 0.31 ms | 0.48 ms |
+| Encapsulate | 0.19 ms | 0.32 ms | 0.49 ms |
+| Decapsulate | 0.24 ms | 0.39 ms | 0.59 ms |
+
+| Operation | ML-DSA-44 | ML-DSA-65 | ML-DSA-87 |
+| --- | --- | --- | --- |
+| Key generation | 0.72 ms | 1.28 ms | 2.16 ms |
+| Sign, median | 1.54 ms | 2.51 ms | 3.49 ms |
+| Sign, 5th to 95th percentile | 0.97 to 3.98 ms | 1.53 to 6.32 ms | 2.53 to 7.06 ms |
+| Verify | 0.76 ms | 1.26 ms | 2.17 ms |
+
+| SecP384r1MLKEM1024 | Median |
+| --- | --- |
+| Client key share | 5.36 ms |
+| Server response | 10.2 ms |
+| Client finish | 5.38 ms |
+
+The values are medians. Outside signing, the 5th and the 95th percentile
+are within 5% of the median. ML-DSA signing has a wide spread because the
+algorithm retries until a candidate signature is safe to publish.
+
+The hybrid is slower than ML-KEM-1024 alone, which takes 0.5 to 0.6 ms
+per step. The client runs one P-384 scalar multiplication in each of its
+two steps and the server runs two.
+
+A native library is much faster. OpenSSL 3.6.5 on the same machine,
+measured with `openssl speed` for one second per operation:
+
+| Operation | OpenSSL 3.6.5 | This package | Ratio |
+| --- | --- | --- | --- |
+| ML-KEM-512 key generation, encapsulate, decapsulate | 0.019, 0.014, 0.022 ms | 0.20, 0.19, 0.24 ms | 10 to 14 |
+| ML-KEM-768 | 0.030, 0.020, 0.030 ms | 0.31, 0.32, 0.39 ms | 10 to 16 |
+| ML-KEM-1024 | 0.045, 0.027, 0.041 ms | 0.48, 0.49, 0.59 ms | 11 to 18 |
+| ML-DSA-44 key generation, sign, verify | 0.057, 0.32, 0.062 ms | 0.72, 1.54, 0.76 ms | 5 to 12 |
+| ML-DSA-65 | 0.10, 0.51, 0.095 ms | 1.28, 2.51, 1.26 ms | 5 to 13 |
+| ML-DSA-87 | 0.15, 0.60, 0.15 ms | 2.16, 3.49, 2.17 ms | 6 to 15 |
+
+OpenSSL reports a mean and this package a median, so the ratios are
+approximate.
+
+Run it yourself:
+
+```sh
+dart compile exe tool/benchmark.dart -o /tmp/purepq_benchmark
+/tmp/purepq_benchmark          # add --json for machine-readable output
+```
 
 ## Design notes
 

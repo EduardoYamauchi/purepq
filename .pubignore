@@ -10,3 +10,6 @@ coverage/
 # that need them skip themselves when the files are missing.
 test/vectors/*.json
 test/vectors/wycheproof/
+
+# The charts of the README. It loads them from GitHub.
+doc/images/
