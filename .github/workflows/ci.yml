@@ -117,6 +117,10 @@ jobs:
         with:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get
+      # The interoperability tests call this tool and skip themselves when
+      # it is older than 3.5.
+      - name: Log the OpenSSL version
+        run: openssl version
       - name: Test on the Dart VM
         run: dart test
       - name: Test compiled to JavaScript

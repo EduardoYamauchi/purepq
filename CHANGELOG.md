@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The README has an API stability section that says what 1.0.0 will
+  promise. The hybrid stays outside that promise while it is experimental.
+- CI logs the version of OpenSSL that the interoperability tests run
+  against.
 - Known answers for the hybrid SecP384r1MLKEM1024 from OpenSSL 3.6.5: six
   recorded exchanges, three with OpenSSL as the server and three with
   OpenSSL as the client, in which OpenSSL computed the shared secret. The

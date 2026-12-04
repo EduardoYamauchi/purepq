@@ -415,16 +415,19 @@ derive the same key pair from a seed, return the same secret for a damaged
 ciphertext and produce the same deterministic signature. The run used
 OpenSSL 3.6.5 on macOS.
 
-What remains: one other implementation and one version of it. The tests
-skip themselves where the installed OpenSSL is older than 3.5, so a
-machine without it does not repeat the comparison.
+CI runs the same tests on Linux on x64 with the OpenSSL of its runner and
+logs the version. On 2026-12-04 all 24 ran there and passed.
+
+What remains: one other implementation. The tests skip themselves where
+the installed OpenSSL is older than 3.5, so a machine without it does not
+repeat the comparison.
 
 ### R-11 Tested on one machine and one browser
 
-The tests ran on macOS on an Apple M2 Max, with Dart 3.12 and Chrome. They
-did not run on a phone, on another processor, in another browser or under
-Node.js. The package declares Dart 3.9 as its minimum SDK, and that
-version was not run locally.
+The tests ran on macOS on an Apple M2 Max, with Dart 3.12 and Chrome. CI
+runs them on Linux on x64 with Chrome, with Dart 3.9.0, the declared
+minimum, and with the current stable SDK. They did not run on a phone, in
+another browser or under Node.js.
 
 ### R-12 The hybrid has no published known answer and is not a protocol
 

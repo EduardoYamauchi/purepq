@@ -310,7 +310,8 @@ used OpenSSL 3.6.5.
 
 That is 24 tests, four for each parameter set. They need OpenSSL 3.5 or
 later, the first release with these algorithms, and skip themselves
-without it.
+without it. CI runs them on Linux with the OpenSSL of its runner and logs
+the version.
 
 ### Other tests
 
@@ -388,11 +389,10 @@ comes from, the commit it was taken at and its SHA-256 digest.
 - **Coverage-guided fuzzing.** The decoders are fed damaged inputs from a
   generator that knows the formats. No fuzzer searches for inputs that
   reach new code.
-- **Phones and Node.js.** The tests ran on macOS on an Apple M2 Max and in
-  Chrome. Nothing was run on a phone, on another processor or under
-  Node.js.
-- **The oldest supported SDK.** The package declares Dart 3.9 as its minimum
-  and CI is set up to test it. Locally the tests ran with Dart 3.12 only.
+- **Phones, other browsers and Node.js.** The tests ran on macOS on an
+  Apple M2 Max and in Chrome, and CI runs them on Linux on x64 with Chrome,
+  with Dart 3.9.0 and with the current stable SDK. Nothing was run on a
+  phone, in another browser or under Node.js.
 - **Speed of a native library.** OpenSSL was 5 to 18 times faster on the
   test machine. The P-384 scalar multiplication is a plain Montgomery
   ladder, and a hybrid exchange needs four of them. See [Speed](#speed).
@@ -609,6 +609,38 @@ dart compile exe tool/benchmark.dart -o /tmp/purepq_benchmark
 - [Project Wycheproof](https://github.com/C2SP/wycheproof)
 - [dudect](https://eprint.iacr.org/2016/1123), Reparaz, Balasch and
   Verbauwhede, 2016
+
+## API stability
+
+The package follows semantic versioning. Today it is a pre-release, and
+any release before 1.0.0 may change the API. From 1.0.0 a breaking change
+needs a new major version, and the changelog says so when it happens.
+
+[`doc/public_api.txt`](doc/public_api.txt) lists every public class,
+method and constant with its signature. CI compares it with the source on
+every commit, so the API cannot change without an edit of that file
+showing up in review.
+
+These decisions are meant to hold from 1.0.0 on:
+
+- Keys, ciphertexts and signatures are `Uint8List` values in the encodings
+  of FIPS 203 and FIPS 204. That is what the standards define, what the
+  test vectors use and what protocols put on the wire.
+- A parameter set is a value, such as `MlKem.mlKem768` or `MlDsa.mlDsa65`,
+  and the operations are its methods. A new parameter set would be a new
+  constant.
+- A key pair keeps its seed when it was made from one.
+- Signing is hedged unless the caller asks for `deterministic: true`.
+- There are no key files. A format would be an addition at the edge and
+  would not change these classes.
+- `PurePqException` is `sealed`, so callers can switch over every
+  exception. A new exception type would be a breaking change.
+
+`SecP384r1MlKem1024` and the two classes it returns are outside this
+promise while they are marked experimental.
+
+No independent review has looked at the package yet. If one asks for a
+change that breaks the API, that change will come as a new major version.
 
 ## Contributing
 
