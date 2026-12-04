@@ -27,6 +27,13 @@ Security:
   conditional operations on P-384 field elements. This is a precaution
   that follows risk R-15 of the cnsa package. No measurement of purepq
   showed a difference at these places. Results are unchanged.
+- `tool/timing_check.dart --diagnose` measures the two cases that a run
+  has flagged five times each, next to a null case and other variations,
+  and the timing job of CI runs it. The risk register has the results of
+  nine CI runs: the ML-KEM reduction was not flagged there, and the P-384
+  field multiplication was flagged in two of eight runs, at 0.5% and at
+  0.003%. None of 105 repeated measurements was flagged. No cause is
+  identified. Both findings are open.
 
 ## 0.1.0-dev.1
 

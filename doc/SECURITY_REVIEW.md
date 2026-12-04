@@ -21,7 +21,7 @@ Last updated: 2026-12-04, for version 0.1.0-dev.1.
 | Tampering | Sampled changes to ML-DSA signatures and ML-KEM ciphertexts | Rejected or implicitly rejected |
 | Fuzzing | About 9,400 damaged inputs per run on the Dart VM, JavaScript and WebAssembly, and one run of 469,500 on the VM: keys, ciphertexts and signatures of every parameter set, P-384 points and both shares of the hybrid | No defect found. See [Fuzzing](#fuzzing) |
 | Division-free arithmetic | Compared with `%` and `~/` on every input of the ML-KEM reduction, around every multiple of q for the ML-DSA reduction, and on every residue for the ML-DSA rounding functions with both values of gamma2. A test scans the lattice code and the elliptic curve code for both operators, and another scans `lib/` for `BigInt` | All pass |
-| Timing | A statistical test in the style of dudect on 22 secret-dependent operations, three runs, ahead-of-time build, Apple M2 Max | 21 not flagged in any run. The ML-KEM reduction was flagged in one run of three. See [Timing measurement](#timing-measurement) |
+| Timing | A statistical test in the style of dudect on 22 secret-dependent operations, three runs, ahead-of-time build, Apple M2 Max | 21 not flagged in any run. The ML-KEM reduction was flagged in one run of three. See [Timing measurement](#timing-measurement) After the change to masks, nine runs on shared x64 runners of CI: the ML-KEM reduction was not flagged, and the P-384 field multiplication was flagged in two. See [Measurements on CI runners](#measurements-on-ci-runners) |
 | Supply chain | A test parses `pubspec.yaml` and the sources and fails on a runtime dependency, a native interface, a build hook or generated code | Passes |
 | Line coverage | `lib/` on the Dart VM | 99.9%, CI fails below 99%. The one line not reached is the JavaScript branch of the P-384 multiplication, which the JavaScript test run executes |
 
@@ -69,7 +69,7 @@ it applies.
 | ID | Risk | Severity | Status |
 | --- | --- | --- | --- |
 | R-01 | Division by q on secret values | High | Avoided in the source, tested. One timing finding open |
-| R-02 | No constant-time guarantee from the Dart runtime | Medium | Accepted, measured on one machine, one finding open |
+| R-02 | No constant-time guarantee from the Dart runtime | Medium | Accepted, measured on one machine and on CI runners, two findings open |
 | R-03 | A parameter set takes a wrong constant | High | Mitigated by tests |
 | R-04 | Key material cannot be erased from memory | Medium | Accepted, documented |
 | R-05 | No independent review | High | Open |
@@ -80,7 +80,7 @@ it applies.
 | R-10 | No comparison with another implementation | Medium | Open |
 | R-11 | Tested on one machine and one browser | Low | Open |
 | R-12 | The hybrid has no known answer and is not a protocol | Medium | Open, API marked experimental |
-| R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed |
+| R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed, one timing finding open |
 
 ### R-01 Division by q on secret values
 
@@ -126,7 +126,10 @@ without branching on secrets. That is best effort.
 The timing is measured. See the next section for the results and their
 limits. For 21 of the 22 secret-dependent cases the measurement lowers
 this risk for the one configuration that was measured. It does not remove
-it. One case was flagged in one run and is open.
+it. One case was flagged in one run and is open. A second case, the
+P-384 field multiplication, was flagged in two runs of CI after that
+table was made. It is open too. See
+[Measurements on CI runners](#measurements-on-ci-runners).
 
 After 0.1.0-dev.1 the code stopped multiplying a bit that depends on a
 secret by the value the bit selects. The bit becomes a mask of all ones or
@@ -229,12 +232,103 @@ This is an open finding, not a cleared one.
 Until someone measures this on a quiet machine and finds the cause, treat
 the ML-KEM reduction as not shown to be free of timing variation.
 
+#### Measurements on CI runners
+
+The timing job of CI runs the same check on a shared Linux runner with an
+x64 processor, compiled ahead of time with Dart 3.14.2. One run is from
+before the change to masks described under R-02 and eight are from after
+it, all on 2026-12-04. The job logs the processor model from run 4 on.
+
+| Run | Processor | ML-KEM reduction, t | P-384 field multiplication, t | Other secret-dependent cases, largest \|t\| |
+| --- | --- | --- | --- | --- |
+| Before the masks | not logged | 0.15 | -0.30 | 2.02 |
+| 1 | not logged | 1.21 | 1.98 | 2.57 |
+| 2 | not logged | -0.42 | **38.12**, difference 0.502% | 2.11 |
+| 3 | not logged | 0.44 | 0.21 | 2.38 |
+| 4 | AMD EPYC 9V74 | 1.13 | -0.99 | 3.18 |
+| 5 | AMD EPYC 9V45 | 0.95 | -0.52 | 2.94 |
+| 6 | AMD EPYC 7763 | -0.20 | -2.36 | 3.03 |
+| 7 | AMD EPYC 9V74 | 1.84 | **6.58**, difference 0.003% | 2.87 |
+| 8 | AMD EPYC 9V74 | 0.97 | 1.90 | 3.56 |
+
+A positive t means that the all-zero class took longer.
+
+The ML-KEM reduction was not flagged in any of the nine runs. That does
+not close the finding above, which was measured on another processor
+architecture.
+
+The case "P-384 field multiplication and squaring" was flagged in two of
+the eight runs after the change. It times 32 multiplications and
+squarings of field elements, all zero in one class and random in the
+other. This is an open finding.
+
+- The two flagged values are very different. Run 2 measured a difference
+  of 0.5%, which is large for this method, and run 7 measured 0.003% with
+  a t just above the threshold.
+- The single run from before the change was not flagged. One run is too
+  few to say whether the change to masks matters.
+- The size of run 2, a t of 38 with a difference of 0.5%, is close to
+  what the cnsa package measured for its Base64 decoder of version 1.0.0
+  on the AMD EPYC 7763 (risk R-15 of its register). The processor of
+  run 2 was not logged, so this is an observation and not a link.
+- The cause is not identified. The multiplication has no branch, no
+  division and no table that depends on the value of an element.
+- The cases that use the multiplication inside a scalar multiplication
+  (the two ECDH cases) were not flagged in any run.
+
+#### Repeated measurements
+
+`./timing_check --diagnose` measures the two flagged cases five times
+each, next to three variations. A null case gives both classes random
+input and must not be flagged. A fixed case compares one random input
+with many, which tells a dependence on the value in general from one
+tied to zeros. For the reduction, one case runs the loop of the test
+without the reduction. CI ran it in runs 6, 7 and 8. The table shows the
+largest \|t\| of the five measurements.
+
+| Case | Classes | Run 6, EPYC 7763 | Run 7, EPYC 9V74 | Run 8, EPYC 9V74 |
+| --- | --- | --- | --- | --- |
+| ML-KEM reduction | all zero against random | 1.89 | 2.26 | 1.70 |
+| ML-KEM reduction, fixed case | one fixed random input against random | 1.25 | 1.08 | 2.02 |
+| ML-KEM reduction, null case | random against random | 1.86 | 2.28 | 1.73 |
+| The loop without the reduction | all zero against random | 1.06 | 1.82 | 1.60 |
+| P-384 field multiplication | all zero against random | 0.99 | 1.95 | 2.33 |
+| P-384 field multiplication, fixed case | one fixed random element against random | 0.74 | 1.88 | 1.94 |
+| P-384 field multiplication, null case | random against random | 0.97 | 1.76 | 1.71 |
+
+None of the 105 measurements was flagged. In run 7 the five repeated
+measurements of the P-384 case came minutes after the flagged one of the
+same job, on the same processor, and gave -0.62, 0.83, 0.70, 0.53 and
+1.95.
+
+One run of the same mode on the Apple M2 Max, with the machine in use,
+gave 1.38, 1.43, 5.15, -0.23 and -1.23 for the ML-KEM reduction, so one
+of five was flagged, with a difference of 0.018%. Its fixed case stayed
+at or below 3.46, its null case at or below 2.30 and the loop without
+the reduction at or below 1.69. The P-384 case gave 2.54, 2.00, 2.68,
+3.50 and 1.77: not flagged, and all five positive, with differences of
+0.004% to 0.008%.
+
+What these numbers do and do not say:
+
+- On the x64 runners neither case shows a difference that repeats. The
+  two flags of the P-384 case there were single events.
+- On the Apple M2 Max the reduction is still flagged now and then, and
+  the values no longer share one sign, as they did before the change to
+  masks. The five positive values of the P-384 case on that machine
+  suggest a difference of a few thousandths of a percent. Five values are
+  too few to be sure.
+- No cause is identified for either case. Both findings stay open.
+- The investigation was limited to three extra runs of CI. The step stays
+  in the timing job, so every later run adds five measurements of each
+  case with the processor model next to them.
+
 What this does not show:
 
 - The table is one processor, one operating system and one compiler, on a
-  busy machine. CI is set up to run the same check on a shared Linux
-  runner as an informational job. No run under the JIT, in a browser or on
-  a phone.
+  busy machine. The runs of CI add three models of x64 processor on
+  shared runners, which are noisy. No run under the JIT, in a browser or
+  on a phone.
 - ML-DSA signing as a whole. The rejection loop of FIPS 204 runs a
   different number of times for each signature by design, and this method
   cannot separate that from a leak. The reduction, the NTT and the

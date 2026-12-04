@@ -409,6 +409,15 @@ gave this:
 
 The machine was running other work during the measurement.
 
+CI runs the same check on shared x64 runners. In the eight runs after the
+change to masks listed in the changelog, the ML-KEM reduction was not
+flagged. The P-384 field multiplication was flagged twice, once at a t of
+38.12 with a difference of 0.5% and once at 6.58 with 0.003%. Fifteen
+repeated measurements of each case on two processor models were not
+flagged. No cause is identified, and both findings are open. The
+[risk register](doc/SECURITY_REVIEW.md#measurements-on-ci-runners) has
+the numbers.
+
 | Operation | Classes | Result |
 | --- | --- | --- |
 | Decapsulation, each ML-KEM set | valid against tampered ciphertext | no difference found |
@@ -418,7 +427,7 @@ The machine was running other work during the measurement.
 | ML-KEM NTT | small against uniform coefficients | no difference found |
 | ML-DSA reduction and NTT | zero or small against random | no difference found |
 | ML-DSA rounding, each ML-DSA set | zero against random residues | no difference found |
-| P-384 field arithmetic | zero against random elements | no difference found |
+| P-384 field arithmetic | zero against random elements | no difference found on the M2. The multiplication was flagged in two of eight CI runs, open |
 | P-384 ECDH shared secret | one fixed key against random keys, and the key 1 against random keys | no difference found |
 | P-384 private key range check | first byte against last byte different from n | no difference found |
 | Comparison of byte strings | first byte wrong against last byte wrong | no difference found |
@@ -426,8 +435,9 @@ The machine was running other work during the measurement.
 
 The limits of this evidence:
 
-- It is one processor, one operating system and one compiler. Nothing was
-  measured under the JIT, in a browser or on a phone.
+- The table is one processor, one operating system and one compiler. The
+  CI runs are shared machines, which are noisy. Nothing was measured
+  under the JIT, in a browser or on a phone.
 - Passing does not prove constant time. It says this number of samples
   could not tell the classes apart.
 - ML-DSA signing as a whole, key generation and the hash functions have no
