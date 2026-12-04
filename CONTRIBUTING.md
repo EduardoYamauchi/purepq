@@ -38,7 +38,9 @@ configuration.
 
 A change to `lib/` also needs:
 
-- Tests. CI fails when line coverage of `lib/` drops below 99%.
+- Tests. CI fails when line coverage of `lib/` drops below 99%. A change to
+  a function that decodes outside data also gets a case in
+  `test/fuzz/decoder_fuzz_test.dart`.
 - A citation. Functions name the section or algorithm of the standard they
   implement. State only what the standard says. If something is a choice
   of this package, say so.

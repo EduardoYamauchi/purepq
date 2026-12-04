@@ -291,13 +291,19 @@ a known answer from another implementation.
   inputs, so the package is still checked on every platform when it is
   tested without the vectors. For the hybrid these digests come from this
   package and guard against change. They are not an independent answer.
+- Fuzzing of every function that decodes outside data: keys, ciphertexts
+  and signatures of each parameter set, P-384 points and the two shares of
+  the hybrid. About 9,400 damaged inputs per run, from a generator of
+  fixed seed. A function may return a value or throw its documented
+  exception, and where the test can decide by itself whether an input is
+  well formed, the two verdicts must agree.
 - A snapshot of the public API,
   [`doc/public_api.txt`](doc/public_api.txt), with the full signature of
   every public class, method and constant. A test and a CI step fail when
   the source and the snapshot disagree, so the API cannot change by
   accident.
 
-The suite has 418 tests on the Dart VM and 396 on each web target. The 22
+The suite has 460 tests on the Dart VM and 438 on each web target. The 22
 that run on the VM only read the source tree. Line coverage of
 `lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
 does not reach is the JavaScript branch of the P-384 multiplication, which

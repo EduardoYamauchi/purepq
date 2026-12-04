@@ -19,10 +19,47 @@ Last updated: 2026-12-04, for version 0.1.0-dev.1.
 | Platform equivalence | The same tests and vectors on the Dart VM, JavaScript and WebAssembly | All pass |
 | Input validation | Wrong lengths, unreduced ML-KEM coefficients, corrupted decapsulation keys, out-of-range ML-DSA secrets, non-canonical hint encodings, inconsistent private keys | Rejected |
 | Tampering | Sampled changes to ML-DSA signatures and ML-KEM ciphertexts | Rejected or implicitly rejected |
+| Fuzzing | About 9,400 damaged inputs per run on the Dart VM, JavaScript and WebAssembly, and one run of 469,500 on the VM: keys, ciphertexts and signatures of every parameter set, P-384 points and both shares of the hybrid | No defect found. See [Fuzzing](#fuzzing) |
 | Division-free arithmetic | Compared with `%` and `~/` on every input of the ML-KEM reduction, around every multiple of q for the ML-DSA reduction, and on every residue for the ML-DSA rounding functions with both values of gamma2. A test scans the lattice code and the elliptic curve code for both operators, and another scans `lib/` for `BigInt` | All pass |
 | Timing | A statistical test in the style of dudect on 22 secret-dependent operations, three runs, ahead-of-time build, Apple M2 Max | 21 not flagged in any run. The ML-KEM reduction was flagged in one run of three. See [Timing measurement](#timing-measurement) |
 | Supply chain | A test parses `pubspec.yaml` and the sources and fails on a runtime dependency, a native interface, a build hook or generated code | Passes |
 | Line coverage | `lib/` on the Dart VM | 99.9%, CI fails below 99%. The one line not reached is the JavaScript branch of the P-384 multiplication, which the JavaScript test run executes |
+
+## Fuzzing
+
+[`test/fuzz/decoder_fuzz_test.dart`](../test/fuzz/decoder_fuzz_test.dart)
+damages valid inputs with a random generator of fixed seed and feeds them
+to every function that decodes outside data. A function may return a
+value or throw the exception its documentation names. Anything else fails
+the test: a `RangeError`, a `TypeError`, a hang or an acceptance the test
+can show to be wrong.
+
+| Input | Function | What an accepted input must satisfy |
+| --- | --- | --- |
+| ML-KEM decapsulation key, each parameter set | `keyPairFromDecapsulationKey` | Only the implicit rejection value differs from the real key |
+| ML-KEM encapsulation key | `encapsulate` | Right length and every coefficient below q, decided by code in the test |
+| ML-KEM decapsulation key | `decapsulate` | Right length, and the embedded encapsulation key and its hash unchanged |
+| ML-KEM ciphertext | `decapsulate` | Right length. The secret differs from the real one |
+| ML-DSA signature, each parameter set | `verify` | Nothing is accepted. One test damages the bytes, another writes hint sections that look well formed |
+| ML-DSA public key | `verify` | Nothing is accepted |
+| ML-DSA private key | `keyPairFromPrivateKey` | Only the signing seed differs from the real key |
+| ML-DSA private key | `sign` | Right length and every secret coefficient in range, decided by code in the test |
+| P-384 public key | the validity check and the shared secret | The point is on the curve, decided with `BigInt` arithmetic in the test |
+| Client and server share of the hybrid | `respond`, `finish` | Right length, a point on the curve, and for the client share a reduced encapsulation key |
+
+The default run feeds about 9,400 inputs and takes one second on the Dart
+VM. It runs in CI on the VM, in JavaScript and in WebAssembly. A run with
+`-Dpurepq.fuzzScale=50` fed 469,500 inputs on the Dart VM on 2026-12-04 and
+found no defect.
+
+What this does not show:
+
+- The inputs come from a generator that knows the formats. It is not a
+  coverage-guided fuzzer and does not search for inputs that reach new
+  code.
+- No defect was planted to measure how many the fuzzer finds. The cnsa
+  package did that for the same method.
+- The long run was on the Dart VM only.
 
 ## Risk register
 
