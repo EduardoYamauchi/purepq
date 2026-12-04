@@ -130,6 +130,61 @@ length, a malformed signature and a context that is too long all give
 This is pure ML-DSA, which signs the message itself. The pre-hash variant
 HashML-DSA and the external mu interface are not provided.
 
+### JSON Web Tokens with ML-DSA
+
+`MlDsaJwt` signs and verifies JSON Web Tokens with the `alg` values
+`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` that RFC 9964 registers.
+
+```dart
+final keyPair = MlDsa.mlDsa65.generateKeyPair();
+final jwk = MlDsaJwk.fromKeyPair(keyPair);
+
+final token = MlDsaJwt.sign(keyPair, {
+  'iss': 'https://login.example.com',
+  'sub': 'user-42',
+  'aud': 'api',
+  'exp': 1796472000,
+}, keyId: jwk.thumbprint);
+
+final result = MlDsaJwt.verify(
+  token,
+  MlDsa.mlDsa65,
+  keyPair.publicKey,
+  now: DateTime.now(),
+  issuer: 'https://login.example.com',
+  audience: 'api',
+);
+if (result.isValid) {
+  print(result.claims!['sub']);
+} else {
+  print(result.failure); // MlDsaJwtFailure.expired, for example
+}
+```
+
+The verifier chooses the parameter set, and a token whose header names
+another algorithm is rejected. A token must have an `exp` claim. `nbf`,
+`iss` and `aud` are checked as RFC 7519 describes. `verify` never throws
+on its inputs.
+
+`MlDsaJws` signs and verifies any payload in the compact serialization of
+RFC 7515. `MlDsaJwk` reads and writes keys as JSON Web Keys of type `AKP`
+and computes the RFC 7638 thumbprint, a common choice for `kid`. The
+private part of such a key is the 32-byte seed.
+
+```dart
+final published = jsonEncode(jwk.toJson()); // the public key only
+final received = MlDsaJwk.fromJson(
+  jsonDecode(published) as Map<String, Object?>,
+);
+```
+
+The signature takes 3,227, 4,412 or 6,170 characters of a token, depending
+on the parameter set. That matters where a server limits the size of
+request headers.
+
+Not provided: JSON Web Encryption, the JSON serializations of JWS,
+detached payloads, key sets and fetching keys over the network.
+
 ### Hybrid key agreement (experimental)
 
 `SecP384r1MlKem1024` is the hybrid key agreement SecP384r1MLKEM1024 that
@@ -194,9 +249,9 @@ this package.
 
 | Type | When |
 | --- | --- |
-| `InvalidKeyException` | A key has the wrong length or fails a check of the standard. In the hybrid: a client share of the wrong length, or a P-384 point that is not on the curve |
+| `InvalidKeyException` | A key has the wrong length or fails a check of the standard. In the hybrid: a client share of the wrong length, or a P-384 point that is not on the curve. A JSON Web Key that is malformed or whose two parts do not belong together |
 | `InvalidCiphertextException` | An ML-KEM ciphertext has the wrong length. In the hybrid: a server share of the wrong length |
-| `ArgumentError` | A seed has the wrong length, or a signing context is longer than 255 bytes |
+| `ArgumentError` | A seed has the wrong length, or a signing context is longer than 255 bytes. A key pair without a seed is written as a JSON Web Key |
 
 Both exceptions extend the sealed class `PurePqException`.
 
@@ -313,6 +368,22 @@ later, the first release with these algorithms, and skip themselves
 without it. CI runs them on Linux with the OpenSSL of its runner and logs
 the version.
 
+### JSON Web Tokens
+
+- The three JOSE examples of
+  [RFC 9964](https://www.rfc-editor.org/info/rfc9964), appendix A.1, one
+  for each parameter set: the seed gives the public key of the example,
+  the thumbprint equals its `kid`, the key is read and written back
+  unchanged, and the signature verifies.
+- Tokens that must be rejected: a wrong number of parts, base64url with
+  padding, with the other alphabet or with unused bits set, a header that
+  is not a JSON object, another algorithm including `none`, a `crit`
+  header, and a changed header, payload or signature.
+- The claims: `exp` with and without leeway, a missing `exp`, `nbf`, `iss`,
+  and `aud` as a string and as a list.
+- SHA-256, which the thumbprint uses, against the examples of FIPS 180-4
+  and against Python's `hashlib` at eight lengths around the block limits.
+
 ### Other tests
 
 - Known answers for SHA-3, SHAKE, SHA-384 and SHA-512 from Python's
@@ -347,7 +418,7 @@ the version.
   the source and the snapshot disagree, so the API cannot change by
   accident.
 
-The suite has 492 tests on the Dart VM and 446 on each web target. Of the
+The suite has 558 tests on the Dart VM and 512 on each web target. Of the
 46 that run on the VM only, 22 read the source tree and 24 call OpenSSL.
 Line coverage of
 `lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
@@ -384,7 +455,10 @@ comes from, the commit it was taken at and its SHA-256 digest.
   number of times for each signature by design, so signing time varies.
 - **HashML-DSA and external mu.** Only pure ML-DSA is provided.
 - **Key files.** No PEM, DER, PKCS #8 or SubjectPublicKeyInfo. Keys are the
-  raw bytes of the standards.
+  raw bytes of the standards, or JSON Web Keys for ML-DSA.
+- **Tokens from another implementation.** The JSON Web Token layer was
+  checked against the three examples of RFC 9964. No token was exchanged
+  with another library or with an identity provider.
 - **Erasing keys from memory.** Dart has no way to guarantee it.
 - **Coverage-guided fuzzing.** The decoders are fed damaged inputs from a
   generator that knows the formats. No fuzzer searches for inputs that
@@ -506,7 +580,9 @@ dependencies are `test` and `lints`.
 [`test/supply_chain_test.dart`](test/supply_chain_test.dart) fails if
 `pubspec.yaml` gains a runtime dependency, if a source file under `lib/`
 imports anything other than `dart:math`, `dart:typed_data` and the package
-itself, or if a build hook, native source or binary appears. The GitHub
+itself, or if a build hook, native source or binary appears. One file is
+allowed one more import: `lib/src/jose.dart` uses `dart:convert` for JSON
+and base64url. The GitHub
 Actions used by CI are pinned to commit hashes. The
 [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/EduardoYamauchi/purepq)
 checks run on the repository every week and on every push.
@@ -592,6 +668,12 @@ dart compile exe tool/benchmark.dart -o /tmp/purepq_benchmark
 - [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204), Module-Lattice-Based
   Digital Signature Standard
 - [FIPS 202](https://doi.org/10.6028/NIST.FIPS.202), SHA-3 Standard
+- [RFC 9964](https://www.rfc-editor.org/info/rfc9964), ML-DSA for JOSE
+  and COSE
+- [RFC 7515](https://www.rfc-editor.org/info/rfc7515),
+  [RFC 7519](https://www.rfc-editor.org/info/rfc7519) and
+  [RFC 7638](https://www.rfc-editor.org/info/rfc7638): JSON Web Signature,
+  JSON Web Token and JSON Web Key Thumbprint
 - [RFC 10024](https://www.rfc-editor.org/info/rfc10024), Post-Quantum
   Traditional Hybrid Key Agreement Mechanisms for TLS 1.3
 - [RFC 9846](https://www.rfc-editor.org/info/rfc9846), TLS 1.3,
@@ -630,8 +712,8 @@ These decisions hold from 1.0.0 on:
   constant.
 - A key pair keeps its seed when it was made from one.
 - Signing is hedged unless the caller asks for `deterministic: true`.
-- There are no key files. A format would be an addition at the edge and
-  would not change these classes.
+- There are no key files. A format is an addition at the edge and does
+  not change these classes. `MlDsaJwk` is such an addition.
 - `PurePqException` is `sealed`, so callers can switch over every
   exception. A new exception type would be a breaking change.
 

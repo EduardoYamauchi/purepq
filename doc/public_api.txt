@@ -29,6 +29,41 @@ final class MlDsa
   static const List<MlDsa> values = [mlDsa44, mlDsa65, mlDsa87]
   bool verify(Uint8List publicKey, Uint8List message, Uint8List signature, {Uint8List? context})
 
+final class MlDsaJwk
+  factory MlDsaJwk.fromJson(Map<String, Object?> json)
+  factory MlDsaJwk.fromKeyPair(MlDsaKeyPair keyPair)
+  factory MlDsaJwk.fromPublicKey(MlDsa parameterSet, Uint8List publicKey)
+  final MlDsaKeyPair? keyPair
+  final MlDsa parameterSet
+  final Uint8List publicKey
+  String get thumbprint
+  Map<String, Object?> toJson({bool includePrivateKey = false})
+
+abstract final class MlDsaJws
+  static String sign(MlDsaKeyPair keyPair, Uint8List payload, {String? keyId, String? type, bool deterministic = false})
+  static MlDsaJwsContent? verify(String token, MlDsa parameterSet, Uint8List publicKey)
+
+final class MlDsaJwsContent
+  final Map<String, Object?> header
+  final Uint8List payload
+
+abstract final class MlDsaJwt
+  static String sign(MlDsaKeyPair keyPair, Map<String, Object?> claims, {String? keyId, bool deterministic = false})
+  static MlDsaJwtResult verify(String token, MlDsa parameterSet, Uint8List publicKey, {required DateTime now, Duration leeway = Duration.zero, String? issuer, String? audience})
+
+enum MlDsaJwtFailure
+  expired
+  invalid
+  malformedClaims
+  notYetValid
+  wrongAudience
+  wrongIssuer
+
+final class MlDsaJwtResult
+  final Map<String, Object?>? claims
+  final MlDsaJwtFailure? failure
+  bool get isValid
+
 final class MlDsaKeyPair
   final MlDsa parameterSet
   final Uint8List privateKey

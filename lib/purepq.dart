@@ -15,6 +15,10 @@
 /// combines ECDH on curve P-384 with ML-KEM-1024, as RFC 10024 defines it
 /// for TLS 1.3.
 ///
+/// [MlDsaJwt] and [MlDsaJws] sign and verify JSON Web Tokens with ML-DSA,
+/// and [MlDsaJwk] reads and writes the keys as JSON Web Keys, as RFC 9964
+/// defines them.
+///
 /// All byte inputs and outputs are `Uint8List`. Keys, ciphertexts and
 /// signatures are the raw byte strings the standards define. The package
 /// does not read or write PEM or DER files.
@@ -29,6 +33,7 @@
 library;
 
 export 'src/errors.dart';
+export 'src/jose.dart';
 export 'src/ml_dsa.dart';
 export 'src/ml_kem.dart';
 export 'src/secp384r1_ml_kem_1024.dart';

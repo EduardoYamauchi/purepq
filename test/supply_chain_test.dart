@@ -73,7 +73,8 @@ void main() {
   group('lib/', () {
     final files = _dartFiles('lib');
 
-    test('imports only dart:math, dart:typed_data and its own files', () {
+    test('imports only dart:math, dart:typed_data and its own files, '
+        'and dart:convert in the JOSE layer', () {
       expect(files, isNotEmpty);
       final directive = RegExp(
         r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''',
@@ -86,6 +87,10 @@ void main() {
           final allowed =
               uri == 'dart:math' ||
               uri == 'dart:typed_data' ||
+              // JSON and base64url exist only at the edge, in the layer
+              // that reads and writes JSON Web Tokens.
+              (uri == 'dart:convert' &&
+                  file.path.replaceAll(r'\', '/') == 'lib/src/jose.dart') ||
               uri.startsWith('package:purepq/') ||
               !uri.contains(':');
           if (!allowed) offences.add('${file.path}: $uri');

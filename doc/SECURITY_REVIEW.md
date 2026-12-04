@@ -85,6 +85,7 @@ it applies.
 | R-11 | Tested on one machine and one browser | Low | Open |
 | R-12 | The hybrid has no published known answer and is not a protocol | Medium | Known answers from OpenSSL. No TLS handshake. API marked experimental |
 | R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed, one timing finding open |
+| R-14 | The JSON Web Token layer has met no other implementation | Medium | Checked against the RFC 9964 examples only |
 
 ### R-01 Division by q on secret values
 
@@ -504,6 +505,20 @@ What remains:
 - The P-384 half gives no protection against a quantum computer. That is
   the point of a hybrid, and it is stated here so that nobody reads the
   group as two post-quantum mechanisms.
+
+### R-14 The JSON Web Token layer has met no other implementation
+
+`MlDsaJwt`, `MlDsaJws` and `MlDsaJwk` follow RFC 9964, RFC 7515, RFC 7519
+and RFC 7638. The tests verify the three JOSE examples of RFC 9964 and
+reject malformed tokens, other algorithms and critical extensions. No token
+was exchanged with another library or with an identity provider, so a
+difference in how another implementation reads the RFCs would not show.
+
+The layer reads JSON and base64url with `dart:convert` before it checks the
+signature, because the header has to be read first. It decodes the seed of
+a private JSON Web Key with the same decoder, which makes no promise about
+timing. The claims check covers `exp`, `nbf`, `iss` and `aud`. It does not
+look at `typ` or `jti`, and it keeps no record of tokens it has seen.
 
 ## Reporting
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `MlDsaJwt`, `MlDsaJws` and `MlDsaJwk`: JSON Web Tokens, JSON Web
+  Signatures and JSON Web Keys with ML-DSA, as RFC 9964 defines them. They
+  are checked against the three JOSE examples of that RFC. No token was
+  exchanged with another implementation.
+- `lib/src/jose.dart` imports `dart:convert` for JSON and base64url. Every
+  other file under `lib/` still imports only `dart:math` and
+  `dart:typed_data`, and the test that guards this names the one exception.
+- SHA-256 was added for the key thumbprint. It is internal.
+- No existing class changed.
+
 ## 1.0.0
 
 First stable release. The code is that of 0.1.0-dev.2. Nothing was added
