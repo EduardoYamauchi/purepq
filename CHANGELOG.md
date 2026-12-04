@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.0
+
+First stable release. The code is that of 0.1.0-dev.2. Nothing was added
+or removed.
+
+- From this version the public API listed in `doc/public_api.txt` follows
+  semantic versioning: a breaking change needs a new major version.
+- `SecP384r1MlKem1024` and the two classes it returns stay experimental
+  and outside that promise. They were checked against OpenSSL, but no TLS
+  handshake was run with them and one timing finding concerns P-384.
+- The version number is a promise about the API. The risk register is
+  unchanged: no independent review, no FIPS 140-3 validation, and two
+  timing findings that are open without an identified cause.
+
 ## 0.1.0-dev.2
 
 Second development release. The public API of 0.1.0-dev.1 is unchanged,

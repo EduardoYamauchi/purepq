@@ -612,8 +612,7 @@ dart compile exe tool/benchmark.dart -o /tmp/purepq_benchmark
 
 ## API stability
 
-The package follows semantic versioning. Today it is a pre-release, and
-any release before 1.0.0 may change the API. From 1.0.0 a breaking change
+The package follows semantic versioning. Since 1.0.0 a breaking change
 needs a new major version, and the changelog says so when it happens.
 
 [`doc/public_api.txt`](doc/public_api.txt) lists every public class,
@@ -621,7 +620,7 @@ method and constant with its signature. CI compares it with the source on
 every commit, so the API cannot change without an edit of that file
 showing up in review.
 
-These decisions are meant to hold from 1.0.0 on:
+These decisions hold from 1.0.0 on:
 
 - Keys, ciphertexts and signatures are `Uint8List` values in the encodings
   of FIPS 203 and FIPS 204. That is what the standards define, what the
