@@ -62,6 +62,14 @@ SHA-256 digest in [`test/vectors/README.md`](test/vectors/README.md).
 
 Everything in the repository is written in English.
 
+## How releases happen
+
+A maintainer bumps the version, pushes a tag `vX.Y.Z` and approves the
+publishing job in GitHub Actions. pub.dev accepts the upload through a
+short-lived OIDC token for this repository. Nobody holds a publishing
+secret. Version 0.1.0-dev.1 is the exception: it was uploaded from the
+maintainer's machine before this workflow existed.
+
 ## Response times
 
 The project has one maintainer, so please be patient with larger reviews.

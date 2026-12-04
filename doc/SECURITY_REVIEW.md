@@ -38,7 +38,7 @@ it applies.
 | R-05 | No independent review | High | Open |
 | R-06 | Weak platform random number generator | High | Accepted, documented |
 | R-07 | Fault injection during signing | Low | Mitigated |
-| R-08 | Compromise of the release pipeline | High | Partly mitigated, release process not set up |
+| R-08 | Compromise of the release pipeline | High | Mitigated for releases after 0.1.0-dev.1 |
 | R-09 | Single maintainer | Medium | Open |
 | R-10 | No comparison with another implementation | Medium | Open |
 | R-11 | Tested on one machine and one browser | Low | Open |
@@ -239,10 +239,13 @@ available on request and does not have that protection.
 The package has no runtime dependencies, and a test fails if one is added.
 The GitHub Actions of the CI workflow are pinned to commit hashes.
 
-Open: the package has not been published. There is no release workflow
-yet, so nothing is decided about who can publish and with which
-credentials. Publishing from CI with a short-lived token and a manual
-approval would avoid a stored publishing secret.
+Releases are published by `.github/workflows/publish.yml` when a version
+tag is pushed: CI gets a short-lived OIDC token that pub.dev accepts for
+this repository only, and the job waits for a manual approval. There is no
+long-lived publishing secret to steal.
+
+Version 0.1.0-dev.1 was uploaded from the maintainer's machine, before
+that workflow existed.
 
 ### R-09 Single maintainer
 
