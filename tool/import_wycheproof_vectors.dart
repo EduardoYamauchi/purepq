@@ -2,7 +2,8 @@
 //
 // Wycheproof collects inputs that have broken real implementations: edge
 // cases, malformed encodings and known attacks. This tool copies the files
-// for every parameter set of ML-KEM and ML-DSA unchanged.
+// for every parameter set of ML-KEM and ML-DSA and for ECDH on P-384
+// unchanged.
 //
 // Usage:
 //
@@ -26,6 +27,8 @@ final _copied = [
     'mldsa_${set}_sign_noseed_test.json',
     'mldsa_${set}_verify_test.json',
   ],
+  'ecdh_secp384r1_test.json',
+  'ecdh_secp384r1_ecpoint_test.json',
 ];
 
 void main(List<String> arguments) {

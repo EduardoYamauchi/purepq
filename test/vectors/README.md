@@ -66,6 +66,8 @@ correct implementation must accept it or reject it.
 
 | File | What it covers | Cases | SHA-256 |
 | --- | --- | --- | --- |
+| `ecdh_secp384r1_ecpoint_test.json` | ECDH on P-384, public key as an encoded point | 790 | `ffa7835fe1de359dff762c8f1272b98acebd5578e2f855d969051ff956c6dca3` |
+| `ecdh_secp384r1_test.json` | ECDH on P-384, public key as SubjectPublicKeyInfo | 1047 | `25a9c41573dbea97c5b4be2dd00369fa68dc37ac8f41807d8e16226d188ec6a7` |
 | `mldsa_44_sign_noseed_test.json` | ML-DSA-44 signing, expanded key | 73 | `82191a3caf22c00a2c0686ca7e29dbf45b91b6d1c361bdd5687fb228d423d442` |
 | `mldsa_44_sign_seed_test.json` | ML-DSA-44 signing, key given as a seed | 86 | `cc12df1c6c7dd5591195151ed2ae98708bf5de2df24bb06dc00b031f7c60b8cd` |
 | `mldsa_44_verify_test.json` | ML-DSA-44 verification | 180 | `f70759c95146ff3057ae9708438f6e8d25ba822e3af11d2e87bb20d9a9c39d0e` |
@@ -101,6 +103,6 @@ dart run tool/import_wycheproof_vectors.dart \
 
 ## Why they are not in the published package
 
-The files add up to about 29 MB. They are excluded from the pub.dev archive
+The files add up to about 31 MB. They are excluded from the pub.dev archive
 through `.pubignore`, and the tests in `test/acvp/` and `test/wycheproof/`
 skip themselves when the files are absent.
