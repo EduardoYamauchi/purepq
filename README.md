@@ -14,7 +14,9 @@ Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
 - **Runs where Dart runs.** The same tests pass on the Dart VM, compiled to
   JavaScript and compiled to WebAssembly.
 - **Checked against published vectors.** 720 NIST ACVP cases and 2863
-  Project Wycheproof cases pass.
+  Project Wycheproof cases pass for the two lattice algorithms.
+- **One experimental hybrid.** SecP384r1MLKEM1024 from RFC 10024, which
+  combines ECDH on P-384 with ML-KEM-1024.
 
 This package has not been reviewed by an independent party and is not
 FIPS 140-3 validated. Read [What is not covered](#what-is-not-covered) and
@@ -122,6 +124,44 @@ length, a malformed signature and a context that is too long all give
 This is pure ML-DSA, which signs the message itself. The pre-hash variant
 HashML-DSA and the external mu interface are not provided.
 
+### Hybrid key agreement (experimental)
+
+`SecP384r1MlKem1024` is the hybrid key agreement SecP384r1MLKEM1024 that
+[RFC 10024](https://www.rfc-editor.org/info/rfc10024) defines for
+TLS 1.3. It runs ECDH on curve P-384 and ML-KEM-1024 side by side and
+concatenates the results. The API is experimental and may change or be
+removed in any release.
+
+```dart
+// The client creates a one-time key and sends its share, 1665 bytes.
+final clientKey = SecP384r1MlKem1024.generateClientKey();
+
+// The server answers with its own share, 1665 bytes, and keeps the secret.
+final response = SecP384r1MlKem1024.respond(clientKey.share);
+
+// The client computes the same 80 bytes from the server share.
+final sharedSecret = SecP384r1MlKem1024.finish(clientKey, response.share);
+```
+
+The shares and the shared secret have the layout of sections 4.1 to 4.3 of
+the RFC: the P-384 part first, then the ML-KEM part. `respond` checks the
+client's P-384 point and runs the encapsulation key check of FIPS 203
+section 7.2. `finish` checks the length of the server share and the
+server's P-384 point.
+
+Read this before using it:
+
+- The package is not a TLS implementation. It produces the `key_exchange`
+  values and the shared secret, and nothing else of the handshake.
+- The shared secret is the plain concatenation of the two secrets. It is
+  an input to the TLS 1.3 key schedule, not a key. RFC 10024 says its
+  security analysis relies on the TLS 1.3 transcript and that the same
+  combination cannot be assumed to hold up in other protocols.
+- The RFC has no test vectors, so there is no known answer for the group
+  as a whole. See [What is tested](#what-is-tested).
+- ECDH on P-384 is internal. The package does not offer it as an API of its
+  own, and it does not implement the other two groups of the RFC.
+
 ### Keys from seeds
 
 FIPS 203 and FIPS 204 derive a key pair from a seed, 64 bytes for ML-KEM and
@@ -148,8 +188,8 @@ this package.
 
 | Type | When |
 | --- | --- |
-| `InvalidKeyException` | A key has the wrong length or fails a check of the standard |
-| `InvalidCiphertextException` | An ML-KEM ciphertext has the wrong length |
+| `InvalidKeyException` | A key has the wrong length or fails a check of the standard. In the hybrid: a client share of the wrong length, or a P-384 point that is not on the curve |
+| `InvalidCiphertextException` | An ML-KEM ciphertext has the wrong length. In the hybrid: a server share of the wrong length |
 | `ArgumentError` | A seed has the wrong length, or a signing context is longer than 255 bytes |
 
 Both exceptions extend the sealed class `PurePqException`.
@@ -202,6 +242,33 @@ That is 2863 cases. Many of them are inputs a correct implementation must
 reject: keys with coefficients out of range, signatures with malformed
 hints, values of the wrong length.
 
+### ECDH on P-384 and the hybrid
+
+| Check | Cases | Result |
+| --- | --- | --- |
+| Wycheproof `ecdh_secp384r1_ecpoint_test.json`, public key as an encoded point | 790 | 771 valid cases give the expected secret. 18 invalid keys and 1 compressed point are rejected |
+| Wycheproof `ecdh_secp384r1_test.json`, public key as SubjectPublicKeyInfo | 1047 | 790 run: 771 valid cases give the expected secret and 19 keys are rejected. 257 are not run |
+| RFC 5903 section 8.2 | 1 | Both public keys and the shared secret match |
+
+The package takes encoded points and has no ASN.1 reader. A case of the
+second file is run when its key is the plain encoding of an uncompressed
+point on the named curve, which is true of every valid case. The 257
+cases that are not run use other encodings of the key, and none of them
+is marked valid. The package accepts uncompressed points only, as TLS 1.3
+does, so it rejects the compressed point that Wycheproof marks as
+acceptable.
+
+The field arithmetic and the group law are also compared with textbook
+arithmetic on `BigInt` in the tests: every operation on edge values and
+random values, and the addition law on equal points, opposite points and
+the point at infinity.
+
+RFC 10024 has no test vectors. For the hybrid the tests check the sizes
+and the order of the parts against the RFC, and that each part is the
+output of the ECDH or ML-KEM code tested above. That shows the parts are
+right and that they are put together as the text says. It is weaker than
+a known answer from another implementation.
+
 ### Other tests
 
 - Known answers for SHA-3, SHAKE, SHA-384 and SHA-512 from Python's
@@ -214,18 +281,22 @@ hints, values of the wrong length.
   the code derives.
 - Input validation of every public method, and tampering with ciphertexts,
   signatures and keys.
-- A test that scans the lattice code for the division operators `%` and
-  `~/` and fails if one appears.
+- A test that scans the lattice code and the elliptic curve code for the
+  division operators `%` and `~/` and fails if one appears. Another fails
+  if `BigInt` appears anywhere under `lib/`.
 - A test that parses `pubspec.yaml` and the sources and fails if a runtime
   dependency, a native interface or a build hook appears.
 - A known-answer test that needs no vector files. It pins the SHA-384
-  digest of every key, ciphertext and signature for fixed inputs, so the
-  package is still checked on every platform when it is tested without the
-  vectors.
+  digest of every key, ciphertext, signature and hybrid share for fixed
+  inputs, so the package is still checked on every platform when it is
+  tested without the vectors. For the hybrid these digests come from this
+  package and guard against change. They are not an independent answer.
 
-The suite has 340 tests on the Dart VM and 330 on each web target. The ten
-that run on the VM only read the source tree. Line coverage of `lib/` is
-100%, and CI fails below 99%.
+The suite has 407 tests on the Dart VM and 395 on each web target. The
+twelve that run on the VM only read the source tree. Line coverage of
+`lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
+does not reach is the JavaScript branch of the P-384 multiplication, which
+the JavaScript run executes.
 
 ```sh
 dart test                          # Dart VM
@@ -233,7 +304,7 @@ dart test -p chrome                # JavaScript
 dart test -p chrome -c dart2wasm   # WebAssembly
 ```
 
-The vector files are about 29 MB. They live in the repository and are left
+The vector files are about 31 MB. They live in the repository and are left
 out of the published package. The tests that need them skip themselves when
 the files are missing.
 [`test/vectors/README.md`](test/vectors/README.md) lists where each file
@@ -245,10 +316,16 @@ comes from, the commit it was taken at and its SHA-256 digest.
 - **FIPS 140-3 validation.** The package is not a validated module.
 - **Interoperability with another implementation.** The tests compare the
   package with published vectors. They do not exchange keys or signatures
-  with another library.
+  with another library, and the hybrid has not completed a handshake with
+  a TLS stack.
+- **A known answer for the hybrid.** RFC 10024 has none. Its two halves
+  are tested separately.
+- **Other hybrids and curves.** X25519MLKEM768 and SecP256r1MLKEM768 are
+  not implemented, and neither are X25519, Ed25519 or P-256.
 - **Constant-time execution.** Dart cannot guarantee it. The source avoids
-  the known leaks and a timing measurement on one machine found no
-  dependence on secrets, which is evidence and not proof. See
+  the known leaks. A timing measurement on one machine found no dependence
+  on secrets in 21 of 22 operations, which is evidence and not proof, and
+  it flagged the ML-KEM reduction in one run of three. See
   [Security notes](#security-notes).
 - **ML-DSA signing time.** The rejection loop of FIPS 204 runs a different
   number of times for each signature by design, so signing time varies.
@@ -264,13 +341,16 @@ comes from, the commit it was taken at and its SHA-256 digest.
 - **The oldest supported SDK.** The package declares Dart 3.9 as its minimum
   and CI is set up to test it. Locally the tests ran with Dart 3.12 only.
 - **Speed.** There are no benchmark numbers yet. A pure Dart implementation
-  is slower than a native library.
+  is slower than a native library. The P-384 scalar multiplication is a
+  plain Montgomery ladder and took tens of milliseconds on the test
+  machine, and a hybrid exchange needs four of them.
 
 ## Security notes
 
 What can be shown today is that the output matches the standards on every
 vector the package was given, and that a timing measurement on one machine
-found no dependence on secrets. Neither is a guarantee. The
+found no dependence on secrets in 21 of 22 operations and flagged one in
+one run of three. Neither is a guarantee. The
 [risk register](doc/SECURITY_REVIEW.md) lists the known weaknesses with
 their status.
 
@@ -286,24 +366,44 @@ avoids the leaks that are known for these algorithms:
 - ML-KEM selects between the real secret and the rejection secret with a
   mask.
 - Byte strings are compared without stopping at the first difference.
+- P-384 uses fixed-width limbs and no `BigInt`. The scalar multiplication
+  is a Montgomery ladder over a complete addition law, so every bit of the
+  private key costs the same operations.
 
 [`tool/timing_check.dart`](tool/timing_check.dart) measures this with a
 statistical test in the style of [dudect](https://eprint.iacr.org/2016/1123).
 It times an operation on two classes of input that differ only in secret
-data and compares them with Welch's t-test. In three runs of an
-ahead-of-time build with Dart 3.12 on an Apple M2 Max, the 17
-secret-dependent cases stayed below the threshold of |t| = 4.5 and the
-control with an early exit was above 2000. The largest value was 3.29. The
-machine was running other test suites during the measurement.
+data and compares them with Welch's t-test. A case is flagged at |t| of
+4.5 or more.
+
+Three runs of an ahead-of-time build with Dart 3.12 on an Apple M2 Max
+gave this:
+
+- 21 of the 22 secret-dependent cases stayed below the threshold in every
+  run. The largest value among them was 2.05.
+- **One case was flagged in one run.** The ML-KEM reduction modulo q, timed
+  alone on all-zero against random inputs, gave -2.92, -3.86 and -4.93. The
+  difference was below 0.1%. Seven other runs of that case were not
+  flagged, and all ten had the same sign, so a small real difference is
+  likely. Its cause is not identified. The
+  [risk register](doc/SECURITY_REVIEW.md#the-flagged-case) has the
+  numbers. This is open.
+- The control with an early exit was far above the threshold in every run.
+
+The machine was running other work during the measurement.
 
 | Operation | Classes | Result |
 | --- | --- | --- |
 | Decapsulation, each ML-KEM set | valid against tampered ciphertext | no difference found |
 | Decryption with the secret key, each ML-KEM set | one fixed key against random keys | no difference found |
 | Encryption of a secret message, each ML-KEM set | one fixed message and randomness against random ones | no difference found |
-| ML-KEM reduction and NTT | zero or small against random | no difference found |
+| ML-KEM reduction | zero against random | flagged in one run of three, open |
+| ML-KEM NTT | small against uniform coefficients | no difference found |
 | ML-DSA reduction and NTT | zero or small against random | no difference found |
 | ML-DSA rounding, each ML-DSA set | zero against random residues | no difference found |
+| P-384 field arithmetic | zero against random elements | no difference found |
+| P-384 ECDH shared secret | one fixed key against random keys, and the key 1 against random keys | no difference found |
+| P-384 private key range check | first byte against last byte different from n | no difference found |
 | Comparison of byte strings | first byte wrong against last byte wrong | no difference found |
 | Control: comparison with early exit | same classes | flagged, as it must be |
 
@@ -315,6 +415,8 @@ The limits of this evidence:
   could not tell the classes apart.
 - ML-DSA signing as a whole, key generation and the hash functions have no
   case.
+- For P-384 only native code was measured. In JavaScript the
+  multiplication uses double precision where native code uses a shift.
 
 If an attacker can measure how long your private key operations take, treat
 this package as best effort.
@@ -348,6 +450,10 @@ Actions used by CI are pinned to commit hashes.
   the reciprocal of q in double precision and corrects the result with
   integer arithmetic. The ML-DSA rounding functions use the shift and
   multiply form of the Dilithium reference implementation.
+- P-384 field elements are 16 limbs of 24 bits in Montgomery form. Points
+  are projective, and one addition law covers every pair of points.
+  Private keys are drawn by testing candidates, and public keys get the
+  three checks RFC 9846 lists in section 4.3.8.2.
 - SHA-3 and SHAKE are internal. They exist because the two algorithms are
   built on them.
 
@@ -358,6 +464,18 @@ Actions used by CI are pinned to commit hashes.
 - [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204), Module-Lattice-Based
   Digital Signature Standard
 - [FIPS 202](https://doi.org/10.6028/NIST.FIPS.202), SHA-3 Standard
+- [RFC 10024](https://www.rfc-editor.org/info/rfc10024), Post-Quantum
+  Traditional Hybrid Key Agreement Mechanisms for TLS 1.3
+- [RFC 9846](https://www.rfc-editor.org/info/rfc9846), TLS 1.3,
+  sections 4.3.8.2 and 7.4.2 for ECDHE
+- [NIST SP 800-56A revision 3](https://doi.org/10.6028/NIST.SP.800-56Ar3),
+  sections 5.6.1.2.2 and 5.7.1.2
+- [NIST SP 800-186](https://doi.org/10.6028/NIST.SP.800-186), section
+  3.2.1.4 for the parameters of P-384
+- [RFC 5903](https://www.rfc-editor.org/rfc/rfc5903.txt), section 8.2 for
+  a P-384 test vector
+- [Complete addition formulas for prime order elliptic curves](https://eprint.iacr.org/2015/1060),
+  Renes, Costello and Batina, 2015
 - [NIST ACVP-Server](https://github.com/usnistgov/ACVP-Server), source of
   the ACVP vectors
 - [Project Wycheproof](https://github.com/C2SP/wycheproof)

@@ -5,7 +5,7 @@ independent audit. Its purpose is to say plainly what was checked, what is
 known to be weak and what is open, so that a reviewer can start from the
 real picture.
 
-Last updated: 2026-12-03, for version 0.1.0-dev.1.
+Last updated: 2026-12-04, for version 0.1.0-dev.1.
 
 ## What was checked
 
@@ -13,14 +13,16 @@ Last updated: 2026-12-03, for version 0.1.0-dev.1.
 | --- | --- | --- |
 | ML-KEM correctness | 80 NIST ACVP cases and 570, 575 and 580 Wycheproof cases for ML-KEM-512, ML-KEM-768 and ML-KEM-1024: key generation, encapsulation, decapsulation, key checks, malformed inputs | All pass |
 | ML-DSA correctness | 160 NIST ACVP cases and 339, 393 and 406 Wycheproof cases for ML-DSA-44, ML-DSA-65 and ML-DSA-87: key generation, hedged and deterministic signing, verification, malformed inputs | All pass |
+| ECDH on P-384 correctness | Wycheproof: 790 cases with the key as an encoded point, and the 790 of 1047 SubjectPublicKeyInfo cases whose key is a plain uncompressed point. The RFC 5903 test vector. Field arithmetic and group law compared with textbook arithmetic on `BigInt`, including equal points, opposite points and the point at infinity | All pass. 257 SubjectPublicKeyInfo cases with other encodings are not run |
+| Hybrid SecP384r1MLKEM1024 | Sizes and order of the parts against RFC 10024 sections 4.1 to 4.3, each part against the ECDH and ML-KEM code, validation of both shares | All pass. No known answer exists, see R-12 |
 | SHA-3, SHAKE, SHA-384 and SHA-512 correctness | 25 input lengths each against Python's `hashlib`, and the vectors above, which exercise SHA-3 and SHAKE throughout | All pass |
 | Platform equivalence | The same tests and vectors on the Dart VM, JavaScript and WebAssembly | All pass |
 | Input validation | Wrong lengths, unreduced ML-KEM coefficients, corrupted decapsulation keys, out-of-range ML-DSA secrets, non-canonical hint encodings, inconsistent private keys | Rejected |
 | Tampering | Sampled changes to ML-DSA signatures and ML-KEM ciphertexts | Rejected or implicitly rejected |
-| Division-free arithmetic | Compared with `%` and `~/` on every input of the ML-KEM reduction, around every multiple of q for the ML-DSA reduction, and on every residue for the ML-DSA rounding functions with both values of gamma2. A test scans the lattice code for both operators | All pass |
-| Timing | A statistical test in the style of dudect on 17 secret-dependent operations, ahead-of-time build, Apple M2 Max | No difference found. See [Timing measurement](#timing-measurement) |
+| Division-free arithmetic | Compared with `%` and `~/` on every input of the ML-KEM reduction, around every multiple of q for the ML-DSA reduction, and on every residue for the ML-DSA rounding functions with both values of gamma2. A test scans the lattice code and the elliptic curve code for both operators, and another scans `lib/` for `BigInt` | All pass |
+| Timing | A statistical test in the style of dudect on 22 secret-dependent operations, three runs, ahead-of-time build, Apple M2 Max | 21 not flagged in any run. The ML-KEM reduction was flagged in one run of three. See [Timing measurement](#timing-measurement) |
 | Supply chain | A test parses `pubspec.yaml` and the sources and fails on a runtime dependency, a native interface, a build hook or generated code | Passes |
-| Line coverage | `lib/` | 100%, CI fails below 99% |
+| Line coverage | `lib/` on the Dart VM | 99.9%, CI fails below 99%. The one line not reached is the JavaScript branch of the P-384 multiplication, which the JavaScript test run executes |
 
 ## Risk register
 
@@ -29,8 +31,8 @@ it applies.
 
 | ID | Risk | Severity | Status |
 | --- | --- | --- | --- |
-| R-01 | Division by q on secret values | High | Avoided in the source, tested |
-| R-02 | No constant-time guarantee from the Dart runtime | Medium | Accepted, measured on one machine |
+| R-01 | Division by q on secret values | High | Avoided in the source, tested. One timing finding open |
+| R-02 | No constant-time guarantee from the Dart runtime | Medium | Accepted, measured on one machine, one finding open |
 | R-03 | A parameter set takes a wrong constant | High | Mitigated by tests |
 | R-04 | Key material cannot be erased from memory | Medium | Accepted, documented |
 | R-05 | No independent review | High | Open |
@@ -40,6 +42,8 @@ it applies.
 | R-09 | Single maintainer | Medium | Open |
 | R-10 | No comparison with another implementation | Medium | Open |
 | R-11 | Tested on one machine and one browser | Low | Open |
+| R-12 | The hybrid has no known answer and is not a protocol | Medium | Open, API marked experimental |
+| R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed |
 
 ### R-01 Division by q on secret values
 
@@ -70,8 +74,10 @@ Evidence: `test/ml_kem_arithmetic_test.dart` and
 
 What this does not show: the property is at the source level. The timing
 check measures the reductions on one processor, including the double
-precision multiplication in ML-DSA. Other processors have not been
-measured, so R-02 still applies.
+precision multiplication in ML-DSA. The ML-KEM reduction was flagged in
+one of three runs, with a difference below 0.1% whose cause is not
+identified. See [The flagged case](#the-flagged-case). Other processors
+have not been measured, so R-02 still applies.
 
 ### R-02 No constant-time guarantee from the Dart runtime
 
@@ -81,8 +87,9 @@ package compares byte strings and selects the ML-KEM rejection secret
 without branching on secrets. That is best effort.
 
 The timing is measured. See the next section for the results and their
-limits. The measurement lowers this risk for the one configuration that
-was measured. It does not remove it.
+limits. For 21 of the 22 secret-dependent cases the measurement lowers
+this risk for the one configuration that was measured. It does not remove
+it. One case was flagged in one run and is open.
 
 ### Timing measurement
 
@@ -92,43 +99,79 @@ that differ only in secret data. The classes are interleaved at random, the
 slowest 5% of the measurements are dropped, and Welch's t-test compares the
 means. A case is flagged at |t| of 4.5 or more.
 
-Results of three consecutive runs on 2026-12-03, ahead-of-time build, Dart
+Results of three consecutive runs on 2026-12-04, ahead-of-time build, Dart
 3.12.0, Apple M2 Max, macOS 27.2.1. The column shows the largest |t| of the
 three runs.
 
-The machine was busy during the measurement. Other test suites were
-running on it, and the load average was between 7 and 10. A busy machine
-adds noise, which can hide a small difference and can also produce a
-spurious one. Repeat the measurement on a quiet machine before relying on
-these numbers.
+The machine was busy during the measurement. Other test suites and a
+package analysis were running on it. The load average was about 4 at the
+start of each run and had been above 10 a few minutes before. A busy
+machine adds noise, which can hide a small difference and can also
+produce a spurious one. Repeat the measurement on a quiet machine before
+relying on these numbers.
 
 | Case | Classes | Largest \|t\| | Verdict |
 | --- | --- | --- | --- |
-| ML-KEM-512 decapsulate | valid ciphertext against tampered ciphertext | 1.46 | No difference found |
-| ML-KEM-512 decryption with the secret key | one fixed key against random keys | 1.08 | No difference found |
-| ML-KEM-512 encryption of a secret message | one fixed message and randomness against random ones | 0.38 | No difference found |
-| ML-KEM-512 encapsulate | one fixed public key against random public keys | 7.02 | Public data, for information |
-| ML-KEM-768 decapsulate | valid ciphertext against tampered ciphertext | 0.86 | No difference found |
-| ML-KEM-768 decryption with the secret key | one fixed key against random keys | 0.22 | No difference found |
-| ML-KEM-768 encryption of a secret message | one fixed message and randomness against random ones | 1.61 | No difference found |
-| ML-KEM-768 encapsulate | one fixed public key against random public keys | 12.08 | Public data, for information |
-| ML-KEM-1024 decapsulate | valid ciphertext against tampered ciphertext | 1.52 | No difference found |
-| ML-KEM-1024 decryption with the secret key | one fixed key against random keys | 0.91 | No difference found |
-| ML-KEM-1024 encryption of a secret message | one fixed message and randomness against random ones | 1.08 | No difference found |
-| ML-KEM-1024 encapsulate | one fixed public key against random public keys | 11.58 | Public data, for information |
-| ML-KEM reduction modulo q | all zero against random | 2.15 | No difference found |
-| ML-KEM forward NTT | small coefficients against uniform coefficients | 1.31 | No difference found |
-| ML-DSA reduction modulo q | all zero against random products | 1.03 | No difference found |
-| ML-DSA-44 high and low bits | all zero against random residues | 3.29 | No difference found |
-| ML-DSA-65 high and low bits | all zero against random residues | 1.99 | No difference found |
-| ML-DSA-87 high and low bits | all zero against random residues | 1.72 | No difference found |
-| ML-DSA forward NTT | small coefficients against uniform coefficients | 0.76 | No difference found |
-| Constant-time comparison | first byte differs against last byte differs | 1.48 | No difference found |
-| Constant-time comparison, outcome | equal against first byte differs | 1.43 | Public data, for information |
-| Control: comparison with early exit | first byte differs against last byte differs | 2677.78 | Flagged, as it must be |
+| ML-KEM-512 decapsulate | valid ciphertext against tampered ciphertext | 0.69 | No difference found |
+| ML-KEM-512 decryption with the secret key | one fixed key against random keys | 0.79 | No difference found |
+| ML-KEM-512 encryption of a secret message | one fixed message and randomness against random ones | 0.53 | No difference found |
+| ML-KEM-512 encapsulate | one fixed public key against random public keys | 7.08 | Public data, for information |
+| ML-KEM-768 decapsulate | valid ciphertext against tampered ciphertext | 1.68 | No difference found |
+| ML-KEM-768 decryption with the secret key | one fixed key against random keys | 1.52 | No difference found |
+| ML-KEM-768 encryption of a secret message | one fixed message and randomness against random ones | 0.58 | No difference found |
+| ML-KEM-768 encapsulate | one fixed public key against random public keys | 24.06 | Public data, for information |
+| ML-KEM-1024 decapsulate | valid ciphertext against tampered ciphertext | 1.77 | No difference found |
+| ML-KEM-1024 decryption with the secret key | one fixed key against random keys | 1.68 | No difference found |
+| ML-KEM-1024 encryption of a secret message | one fixed message and randomness against random ones | 1.15 | No difference found |
+| ML-KEM-1024 encapsulate | one fixed public key against random public keys | 20.53 | Public data, for information |
+| ML-KEM reduction modulo q | all zero against random | 4.93 | **Flagged in one run of three.** See below |
+| ML-KEM forward NTT | small coefficients against uniform coefficients | 1.32 | No difference found |
+| ML-DSA reduction modulo q | all zero against random products | 1.42 | No difference found |
+| ML-DSA-44 high and low bits | all zero against random residues | 2.05 | No difference found |
+| ML-DSA-65 high and low bits | all zero against random residues | 1.98 | No difference found |
+| ML-DSA-87 high and low bits | all zero against random residues | 0.57 | No difference found |
+| ML-DSA forward NTT | small coefficients against uniform coefficients | 0.90 | No difference found |
+| P-384 field multiplication and squaring | all zero against random elements | 0.63 | No difference found |
+| P-384 field addition and subtraction | all zero against random elements | 1.61 | No difference found |
+| P-384 ECDH shared secret | one fixed private key against random private keys | 0.69 | No difference found |
+| P-384 ECDH shared secret, sparse key | private key 1 against random private keys | 1.89 | No difference found |
+| P-384 private key range check | differs from n in the first byte against the last byte | 0.98 | No difference found |
+| Constant-time comparison | first byte differs against last byte differs | 1.60 | No difference found |
+| Constant-time comparison, outcome | equal against first byte differs | 1.31 | Public data, for information |
+| Control: comparison with early exit | first byte differs against last byte differs | 18823.62 | Flagged, as it must be |
 
 The encapsulation cases vary with the public key because FIPS 203 expands
 the public matrix by rejection sampling. The public key is not a secret.
+
+#### The flagged case
+
+The case "ML-KEM reduction modulo q" times `kemReduce` on 4096 values,
+all zero in one class and random below 2^25 in the other. Its t values
+in the three runs were -2.92, -3.86 and -4.93, so the third run crossed
+the threshold of 4.5. The measured difference was between 0.06% and
+0.10%, with the all-zero class faster.
+
+This is an open finding, not a cleared one.
+
+- Three more runs right after gave -0.10, -1.91 and -1.11. Four earlier
+  runs of the same case, with a build that differed only in the cases
+  that follow it, gave -2.15, -0.98, -1.64 and -0.66. None of those seven
+  was flagged, and all ten values have the same sign.
+- Ten values of the same sign are unlikely to be noise alone. We believe
+  there is a small systematic difference in this measurement, of the
+  order of 0.1% or less.
+- The cause is not identified. `kemReduce` has no branch, no division and
+  no table. It is built from shifts, multiplications and subtractions.
+  The difference may come from the function, from the loop of the test,
+  which adds the results up, or from the processor. These are
+  hypotheses. None has been tested.
+- The cases that use the reduction inside the real operations
+  (decapsulation, decryption and encryption for each parameter set) were
+  not flagged in any run. They are less sensitive than a loop over the
+  function alone.
+
+Until someone measures this on a quiet machine and finds the cause, treat
+the ML-KEM reduction as not shown to be free of timing variation.
 
 What this does not show:
 
@@ -141,7 +184,10 @@ What this does not show:
   cannot separate that from a leak. The reduction, the NTT and the
   rounding functions it is built from are covered.
 - Key generation, the sampling of ML-DSA secrets and masks, SHA-3 and
-  SHAKE have no case.
+  SHAKE have no case. For P-384 the scalar multiplication, the field
+  arithmetic and the range check of a private key are covered. The
+  inversion at the end of a scalar multiplication is covered only as part
+  of the shared secret.
 - A result holds for one build. The compiler can arrange the same source
   differently in another version, so the check should run again before
   each release.
@@ -164,7 +210,10 @@ every residue for both values of gamma2.
 ### R-04 Key material cannot be erased from memory
 
 Dart has no way to guarantee that a buffer is wiped. Keys may be copied by
-the garbage collector and stay in memory after use.
+the garbage collector and stay in memory after use. The P-384 code keeps
+its working values in buffers that live as long as the program, so the
+last values of a scalar multiplication stay there until the next one
+overwrites them.
 
 ### R-05 No independent review
 
@@ -212,6 +261,65 @@ The tests ran on macOS on an Apple M2 Max, with Dart 3.12 and Chrome. They
 did not run on a phone, on another processor, in another browser or under
 Node.js. The package declares Dart 3.9 as its minimum SDK, and that
 version was not run locally.
+
+### R-12 The hybrid has no known answer and is not a protocol
+
+`SecP384r1MlKem1024` implements the group SecP384r1MLKEM1024 of RFC 10024.
+The RFC has no test vectors, and no vector for this group was found in the
+two vector sources the package uses. The tests therefore check the two
+halves separately and the way they are put together against the text of
+sections 4.1 to 4.3. An error in reading the text would not be caught by
+a test written from the same reading. A handshake with a TLS stack that
+supports the group would close this gap and has not been done.
+
+The class returns the concatenation of the two shared secrets, which is
+what the RFC defines. RFC 10024 states in section 6 that its security
+analysis relies on the TLS 1.3 message transcript and that the same
+combination cannot be assumed to hold up in other protocols. A caller who
+uses the 80 bytes as a key, or outside the TLS 1.3 key schedule, is
+outside what the RFC covers. The documentation says so. The API cannot
+enforce it.
+
+The API is marked experimental for these reasons.
+
+### R-13 Elliptic curve arithmetic written for this package
+
+The ECDH half of the hybrid needs arithmetic on curve P-384. It is
+written for this package in `lib/src/p384`, because the package takes no
+dependencies. Elliptic curve code has a long record of subtle errors:
+wrong carries, missed special cases of the addition law, points that are
+not validated.
+
+What was done about it:
+
+- Field elements are 16 limbs of 24 bits and no `BigInt` is used, so the
+  running time of the arithmetic does not depend on the size of the
+  values. A test fails if `BigInt` appears under `lib/`.
+- The scalar multiplication is a Montgomery ladder that performs one
+  addition and one doubling for every bit of the private key, with a
+  masked exchange of the two working points.
+- The addition law is the complete one of Renes, Costello and Batina for
+  prime order curves, so equal points, opposite points and the point at
+  infinity take the same path as any other input.
+- Public keys get the three checks of RFC 9846 section 4.3.8.2 before
+  they are used, and a product at infinity is reported as an error, as
+  SP 800-56A section 5.7.1.2 requires.
+- The tests compare every field operation and the group law with textbook
+  arithmetic on `BigInt`, and run the Wycheproof vectors, which include
+  invalid curve attacks and edge cases of the doubling.
+
+What remains:
+
+- Nobody outside the project has reviewed this code.
+- The addition law is the formula for general a, set to a = -3, and it
+  is checked by the tests. It has not been compared line by line with the
+  algorithms printed in the paper.
+- In JavaScript the multiplication takes the high part of a column with a
+  double precision multiplication by 2^-24. In native code and in
+  WebAssembly it uses a shift. The timing check runs on native code only.
+- The P-384 half gives no protection against a quantum computer. That is
+  the point of a hybrid, and it is stated here so that nobody reads the
+  group as two post-quantum mechanisms.
 
 ## Reporting
 

@@ -12,7 +12,11 @@ First development release. The API may change before 0.1.0.
   from a seed or from a private key, hedged and deterministic signing with
   a context of up to 255 bytes, and verification that reports malformed
   input as `false`.
+- Experimental: `SecP384r1MlKem1024`, the hybrid key agreement
+  SecP384r1MLKEM1024 of RFC 10024, which combines ECDH on P-384 with
+  ML-KEM-1024. Its API may change or be removed in any release.
 - Tests against the NIST ACVP and Project Wycheproof vectors for every
-  parameter set, on the Dart VM, JavaScript and WebAssembly.
+  parameter set, and against the Wycheproof ECDH vectors for P-384, on the
+  Dart VM, JavaScript and WebAssembly.
 - A statistical timing check, `tool/timing_check.dart`, and a risk register,
   `doc/SECURITY_REVIEW.md`.

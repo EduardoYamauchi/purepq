@@ -44,7 +44,8 @@ A change to `lib/` also needs:
 - Arithmetic that is correct on the web, where integers are doubles: no
   intermediate value above 53 bits, no shift of a value above 32 bits and
   no reliance on 64-bit wraparound.
-- No branch, array index, division or early exit that depends on a secret.
+- No branch, array index, division or early exit that depends on a secret,
+  and no `BigInt` under `lib/`.
   If the change touches code that handles secrets, run the timing check on
   a quiet machine and include its output:
 

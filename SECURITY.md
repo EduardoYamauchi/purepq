@@ -18,9 +18,10 @@ Include what you found, how to reproduce it and which version is affected.
 
 In scope:
 
-- Output that differs from FIPS 203 or FIPS 204.
-- Accepting a forged signature, an invalid key or a malformed input that
-  the standards say to reject.
+- Output that differs from FIPS 203 or FIPS 204, or from RFC 10024 for the
+  experimental hybrid key agreement.
+- Accepting a forged signature, an invalid key, a point that is not on
+  the curve or a malformed input that the standards say to reject.
 - Running time that depends on a secret, with a measurement that shows it.
 - Leaking key material through exceptions, logs or return values.
 - Weak or misused randomness.
