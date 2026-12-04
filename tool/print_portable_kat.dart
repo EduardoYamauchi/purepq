@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:purepq/purepq.dart';
+import 'package:purepq/src/hybrid/secp384r1_ml_kem_1024_internal.dart';
 import 'package:purepq/src/internal/sha2.dart';
 import 'package:purepq/src/mlkem/ml_kem_internal.dart';
 import 'package:purepq/src/mlkem/params.dart';
@@ -65,5 +66,21 @@ void main() {
       ),
     });
   }
+  final (clientShare, decapsulationKey) = SecP384r1MlKem1024Internal.clientKey(
+    _pattern(48, 16),
+    _pattern(32, 17),
+    _pattern(32, 18),
+  );
+  final (serverShare, sharedSecret) = SecP384r1MlKem1024Internal.respond(
+    clientShare,
+    _pattern(48, 19),
+    _pattern(32, 20),
+  );
+  _print(SecP384r1MlKem1024.name, {
+    'clientShare': clientShare,
+    'decapsulationKey': decapsulationKey,
+    'serverShare': serverShare,
+    'sharedSecret': sharedSecret,
+  });
   stdout.writeln('};');
 }

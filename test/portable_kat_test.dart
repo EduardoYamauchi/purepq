@@ -9,6 +9,7 @@
 // `tool/print_portable_kat.dart`, where the vector tests pass.
 
 import 'package:purepq/purepq.dart';
+import 'package:purepq/src/hybrid/secp384r1_ml_kem_1024_internal.dart';
 import 'package:purepq/src/internal/sha2.dart';
 import 'package:purepq/src/mlkem/ml_kem_internal.dart';
 import 'package:purepq/src/mlkem/params.dart';
@@ -92,6 +93,20 @@ const _expected = {
         '9e2087fcbecdf4e2ae13000acd38678537441883df2f9b35b84d453358284639'
         'fab1686a7359d1a34a99f4ce1b4beba9',
   },
+  'SecP384r1MLKEM1024': {
+    'clientShare':
+        '3fefb70cce4027e3380224a4d6c7c3943668f29e07a36ff61d0eefd087a7bd99'
+        '18381f18e54e3d02cadf8b710da2ddf3',
+    'decapsulationKey':
+        '94c78550c6a7b1ef8f554c442643557b0b030474d1c28abf5f8443fa63490ff4'
+        'c27ac8b072dfa7508fe895594c3fb7b5',
+    'serverShare':
+        'f5c23b3a68b51eec3742ea9ac270c50efd67b6e23273f720800e4dec2a15e719'
+        'c65b7ba6338f6d25eedd9a938818c092',
+    'sharedSecret':
+        '7db020b62abd36de966a9efdaf902f9654f8b8bf8efac867be4f7a58fd21c663'
+        'fa6fdb699b6aaf414d0a3ca98b22a38b',
+  },
 };
 
 String _digest(List<int> bytes) => hexEncode(Sha384.hash(bytes));
@@ -146,10 +161,40 @@ void main() {
       });
     }
 
+    test(SecP384r1MlKem1024.name, () {
+      final expected = _expected[SecP384r1MlKem1024.name]!;
+      final (
+        clientShare,
+        decapsulationKey,
+      ) = SecP384r1MlKem1024Internal.clientKey(
+        pattern(48, 16),
+        pattern(32, 17),
+        pattern(32, 18),
+      );
+      expect(_digest(clientShare), expected['clientShare']);
+      expect(_digest(decapsulationKey), expected['decapsulationKey']);
+
+      final (serverShare, sharedSecret) = SecP384r1MlKem1024Internal.respond(
+        clientShare,
+        pattern(48, 19),
+        pattern(32, 20),
+      );
+      expect(_digest(serverShare), expected['serverShare']);
+      expect(_digest(sharedSecret), expected['sharedSecret']);
+      expect(
+        SecP384r1MlKem1024Internal.finish(
+          pattern(48, 16),
+          decapsulationKey,
+          serverShare,
+        ),
+        sharedSecret,
+      );
+    });
+
     test('the digests of each parameter set are distinct', () {
       final all = [for (final values in _expected.values) ...values.values];
       expect(all.toSet(), hasLength(all.length));
-      expect(all, hasLength(3 * 4 + 3 * 3));
+      expect(all, hasLength(3 * 4 + 3 * 3 + 4));
     });
   });
 }
