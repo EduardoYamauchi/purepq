@@ -33,6 +33,9 @@ import 'package:purepq/src/mlkem/field.dart';
 import 'package:purepq/src/mlkem/k_pke.dart';
 import 'package:purepq/src/mlkem/ntt.dart';
 import 'package:purepq/src/mlkem/params.dart';
+import 'package:purepq/src/p384/curve.dart';
+import 'package:purepq/src/p384/ecdh.dart';
+import 'package:purepq/src/p384/field.dart';
 
 /// |t| at or above this value flags a case, the threshold dudect uses.
 const double threshold = 4.5;
@@ -394,6 +397,124 @@ List<TimingCase> buildCases() {
             dsaNtt(work);
           }
           sink ^= work[0];
+        },
+      ),
+    );
+  }
+
+  // P-384, the traditional half of the hybrid key agreement.
+  {
+    P384Element randomElement() {
+      // The top byte is cleared, which keeps the value below p.
+      final element = p384FromBytes(randomBytes(48)..[0] = 0, 0);
+      p384ToMontgomery(element, element);
+      return element;
+    }
+
+    final elements = [for (var i = 0; i < 33; i++) randomElement()];
+    final left = P384Element(p384Limbs);
+    final right = P384Element(p384Limbs);
+    final product = P384Element(p384Limbs);
+    void prepareElements(int inputClass) {
+      final a = elements[1 + random.nextInt(32)];
+      final b = elements[1 + random.nextInt(32)];
+      for (var i = 0; i < p384Limbs; i++) {
+        left[i] = inputClass == 0 ? 0 : a[i];
+        right[i] = inputClass == 0 ? 0 : b[i];
+      }
+    }
+
+    cases
+      ..add(
+        TimingCase(
+          'P-384 field multiplication and squaring',
+          classA: 'all zero',
+          classB: 'random elements',
+          samples: 20000,
+          prepare: prepareElements,
+          run: () {
+            for (var round = 0; round < 32; round++) {
+              p384Multiply(product, left, right);
+              p384Square(product, product);
+              sink ^= product[0];
+            }
+          },
+        ),
+      )
+      ..add(
+        TimingCase(
+          'P-384 field addition and subtraction',
+          classA: 'all zero',
+          classB: 'random elements',
+          samples: 20000,
+          prepare: prepareElements,
+          run: () {
+            for (var round = 0; round < 128; round++) {
+              p384Add(product, left, right);
+              p384Subtract(product, product, right);
+              p384Subtract(product, right, left);
+              sink ^= product[0];
+            }
+          },
+        ),
+      );
+
+    // The scalar multiplication of ECDH: one private key against many, and
+    // a private key with a single bit set against random ones. The second
+    // pair would show a ladder that works less for zero bits.
+    final peer = P384.publicKey(P384.generatePrivateKey());
+    final keys = [for (var i = 0; i < 33; i++) P384.generatePrivateKey()];
+    final sparse = Uint8List(48)..[47] = 1;
+    final key = Uint8List(48);
+    void runExchange() {
+      sink ^= P384.sharedSecret(key, peer)[0];
+    }
+
+    cases
+      ..add(
+        TimingCase(
+          'P-384 ECDH shared secret',
+          classA: 'one fixed private key',
+          classB: 'random private keys',
+          samples: 1500,
+          prepare: (inputClass) =>
+              key.setAll(0, keys[inputClass == 0 ? 0 : 1 + random.nextInt(32)]),
+          run: runExchange,
+        ),
+      )
+      ..add(
+        TimingCase(
+          'P-384 ECDH shared secret, sparse key',
+          classA: 'private key 1',
+          classB: 'random private keys',
+          samples: 1500,
+          prepare: (inputClass) => key.setAll(
+            0,
+            inputClass == 0 ? sparse : keys[1 + random.nextInt(32)],
+          ),
+          run: runExchange,
+        ),
+      );
+
+    // The check of a private key compares it with the group order.
+    final order = Uint8List.fromList(p384Order);
+    final candidate = Uint8List(48);
+    cases.add(
+      TimingCase(
+        'P-384 private key range check',
+        classA: 'differs from n in the first byte',
+        classB: 'differs from n in the last byte',
+        samples: 20000,
+        prepare: (inputClass) {
+          candidate.setAll(0, order);
+          candidate[inputClass == 0 ? 0 : 47] -= 1;
+        },
+        run: () {
+          var valid = 0;
+          for (var round = 0; round < 512; round++) {
+            if (P384.isValidPrivateKey(candidate)) valid++;
+          }
+          sink ^= valid;
         },
       ),
     );

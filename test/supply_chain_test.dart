@@ -113,6 +113,23 @@ void main() {
       }
       expect(offences, isEmpty);
     });
+
+    test('does not use BigInt', () {
+      // BigInt arithmetic takes a time that depends on the values, so it
+      // must not touch a secret. Keeping it out of lib/ altogether is
+      // stricter than needed and simple to check.
+      final offences = <String>[];
+      for (final file in files) {
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final code = lines[i].split('//').first;
+          if (code.contains('BigInt')) {
+            offences.add('${file.path}:${i + 1}: ${lines[i].trim()}');
+          }
+        }
+      }
+      expect(offences, isEmpty);
+    });
   });
 
   group('repository', () {
