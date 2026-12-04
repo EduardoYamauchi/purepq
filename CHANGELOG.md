@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Security:
+
+- A bit that depends on a secret is no longer multiplied by the value it
+  selects. It becomes a mask through a negation, or a shift and a
+  subtraction. This covers the choice of the shared secret in ML-KEM
+  decapsulation, the expansion of the message bits in ML-KEM encryption,
+  the conditional subtraction of q in ML-KEM and ML-DSA, the centered
+  representative, the absolute value and the high bits in ML-DSA, and the
+  conditional operations on P-384 field elements. This is a precaution
+  that follows risk R-15 of the cnsa package. No measurement of purepq
+  showed a difference at these places. Results are unchanged.
+
 ## 0.1.0-dev.1
 
 First development release. The API may change before 0.1.0.

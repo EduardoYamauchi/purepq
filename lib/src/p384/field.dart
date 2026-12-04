@@ -128,7 +128,7 @@ bool p384IsBelowModulus(P384Element x) => _subtractModulus(x) == 1;
 void _reduceOnce(P384Element x, int carry) {
   final borrow = _subtractModulus(x);
   // Subtract p when the value has a carry or does not borrow.
-  final mask = (carry | (1 - borrow)) * _limbMask;
+  final mask = _limbMask & -(carry | (1 - borrow));
   final difference = _difference;
   for (var i = 0; i < p384Limbs; i++) {
     x[i] ^= mask & (x[i] ^ difference[i]);
@@ -155,7 +155,7 @@ void p384Subtract(P384Element out, P384Element a, P384Element b) {
     borrow = 1 - (value >> _limbBits);
   }
   // Add p back when the subtraction borrowed.
-  final mask = borrow * _limbMask;
+  final mask = _limbMask & -borrow;
   final p = _p;
   var carry = 0;
   for (var i = 0; i < p384Limbs; i++) {
@@ -315,7 +315,7 @@ int p384IsZero(P384Element a) {
 
 /// Exchanges [a] and [b] when [swap] is 1 and leaves them when it is 0.
 void p384ConditionalSwap(P384Element a, P384Element b, int swap) {
-  final mask = swap * _limbMask;
+  final mask = _limbMask & -swap;
   for (var i = 0; i < p384Limbs; i++) {
     final difference = mask & (a[i] ^ b[i]);
     a[i] ^= difference;

@@ -25,7 +25,10 @@ const int _carryOffset = (1 << 24) - dsaQ;
 const int _negativeOffset = (1 << 23) - ((dsaQ + 1) >> 1);
 
 /// Subtracts q from [x] when [x] is q or more, for [x] in `[0, 2^24)`.
-int _subtractQOnce(int x) => x - ((x + _carryOffset) >> 24) * dsaQ;
+///
+/// Here and below, the bit that decides is turned into a mask of all ones
+/// or all zeros. It is not multiplied by the value it selects.
+int _subtractQOnce(int x) => x - (dsaQ & -((x + _carryOffset) >> 24));
 
 /// Maps [x] from `[0, 2q)` to its residue in `[0, q)`.
 int dsaNormalize(int x) => _subtractQOnce(x);
@@ -44,11 +47,13 @@ int dsaReduce(int x) {
 int dsaFromSigned(int value) => _subtractQOnce(value + dsaQ);
 
 /// Maps the residue [value] to its representative in `(-q/2, q/2]`.
-int dsaCentered(int value) => value - ((value + _negativeOffset) >> 23) * dsaQ;
+int dsaCentered(int value) =>
+    value - (dsaQ & -((value + _negativeOffset) >> 23));
 
 /// The absolute value of the centered representative of the residue
 /// [value].
 int dsaMagnitude(int value) {
   final negative = (value + _negativeOffset) >> 23;
-  return value + negative * (dsaQ - 2 * value);
+  // Selects q - value when the centered representative is negative.
+  return value ^ (-negative & (value ^ (dsaQ - value)));
 }

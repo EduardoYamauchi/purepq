@@ -84,6 +84,19 @@ void main() {
         expect(mismatches, 0);
       });
     }
+
+    test('kemDecompressMessage matches kemDecompress with one bit', () {
+      final bits = KemPolynomial(kemN);
+      for (var i = 0; i < kemN; i++) {
+        bits[i] = (i * 7 + (i >> 3)) & 1;
+      }
+      final expected = KemPolynomial.fromList(bits);
+      kemDecompress(expected, 1);
+      final actual = KemPolynomial.fromList(bits);
+      kemDecompressMessage(actual);
+      expect(actual, expected);
+      expect(actual.toSet(), {0, 1665});
+    });
   });
 
   group('ML-KEM encoding', () {

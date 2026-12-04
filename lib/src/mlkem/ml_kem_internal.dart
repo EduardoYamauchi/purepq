@@ -106,8 +106,10 @@ abstract final class MlKemInternal {
     for (var i = 0; i < ciphertext.length; i++) {
       difference |= ciphertext[i] ^ reencrypted[i];
     }
-    // 0xff when the ciphertexts differ and 0x00 when they are equal.
-    final mask = ((difference + 0xff) >> 8) * 0xff;
+    // 0xff when the ciphertexts differ and 0x00 when they are equal. The
+    // mask is built with a shift and a subtraction, not a multiplication.
+    final differs = (difference + 0xff) >> 8;
+    final mask = (differs << 8) - differs;
     final sharedSecret = Uint8List(kemSymmetricLength);
     for (var i = 0; i < kemSymmetricLength; i++) {
       sharedSecret[i] = candidate[i] ^ (mask & (candidate[i] ^ rejection[i]));

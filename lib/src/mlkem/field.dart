@@ -20,7 +20,10 @@ const int _barrettMultiplier = 40317;
 const int _carryOffset = (1 << 12) - kemQ;
 
 /// Maps [x] from `[0, 2q)` to its residue in `[0, q)`.
-int kemNormalize(int x) => x - ((x + _carryOffset) >> 12) * kemQ;
+///
+/// The bit that says whether to subtract q is turned into a mask of all
+/// ones or all zeros. It is not multiplied by q.
+int kemNormalize(int x) => x - (kemQ & -((x + _carryOffset) >> 12));
 
 /// Returns `floor(x / q)` for [x] in `[0, 2^25)`.
 int kemQuotient(int x) {

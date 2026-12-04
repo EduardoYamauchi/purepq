@@ -70,3 +70,17 @@ void kemDecompress(KemPolynomial f, int bits) {
     f[i] = (f[i] * kemQ + half) >> bits;
   }
 }
+
+/// `round(q / 2)`, the coefficient that stands for a message bit of 1.
+const int _halfQ = (kemQ + 1) >> 1;
+
+/// Expands each message bit of [f] to 0 or `round(q / 2)`, in place.
+///
+/// Gives the same result as [kemDecompress] with one bit. The bits are the
+/// secret message, so each one selects the coefficient through a mask and
+/// is not multiplied by q.
+void kemDecompressMessage(KemPolynomial f) {
+  for (var i = 0; i < kemN; i++) {
+    f[i] = _halfQ & -f[i];
+  }
+}

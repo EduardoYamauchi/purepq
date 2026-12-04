@@ -28,7 +28,8 @@ int dsaPower2RoundLow(int r) {
 /// result is below [DsaParameters.highPartCount].
 int dsaHighBits(DsaParameters parameters, int r) {
   final bucket = _nearestBucket(parameters, r);
-  return bucket - _isTopBucket(parameters, bucket) * parameters.highPartCount;
+  return bucket -
+      (parameters.highPartCount & -_isTopBucket(parameters, bucket));
 }
 
 /// The low part of [r] with respect to `2 * gamma2`, in the range

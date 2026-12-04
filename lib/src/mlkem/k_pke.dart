@@ -109,7 +109,7 @@ abstract final class KPke {
     kemInverseNtt(v);
     kemAdd(v, _sampleNoise(randomness, 2 * k, kemEta2));
     final mu = kemByteDecode(message, 0, 1);
-    kemDecompress(mu, 1);
+    kemDecompressMessage(mu);
     kemAdd(v, mu);
     kemCompress(v, dv);
     kemByteEncode(v, dv, ciphertext, k * uLength);

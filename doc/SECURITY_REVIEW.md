@@ -91,6 +91,25 @@ limits. For 21 of the 22 secret-dependent cases the measurement lowers
 this risk for the one configuration that was measured. It does not remove
 it. One case was flagged in one run and is open.
 
+After 0.1.0-dev.1 the code stopped multiplying a bit that depends on a
+secret by the value the bit selects. The bit becomes a mask of all ones or
+all zeros through a negation, or a shift and a subtraction. This applies to
+the choice of the shared secret in ML-KEM decapsulation, the expansion of
+the message bits in ML-KEM encryption, the conditional subtraction of q in
+ML-KEM and ML-DSA, the centered representative and the absolute value in
+ML-DSA, the merged top bucket of the ML-DSA high bits, and the conditional
+subtraction, addition and swap of P-384 field elements.
+
+This is a precaution. In the sibling package cnsa, a Base64 decoder that
+multiplied such a bit took a time that depended on the key on some x64
+processors
+([risk R-15 of its register](https://github.com/EduardoYamauchi/cnsa/blob/main/doc/SECURITY_REVIEW.md)).
+The multiplications were not established as the cause there, and no
+measurement of this package showed a difference at the places listed
+above. The results of the functions are unchanged. The arithmetic tests
+and the known answers check that on the Dart VM, in JavaScript and in
+WebAssembly. The timing table below was measured before this change.
+
 ### Timing measurement
 
 `tool/timing_check.dart` follows the method of dudect (Reparaz, Balasch and
