@@ -422,19 +422,19 @@ TILES = [
 CHECKED = [
     "ML-KEM and ML-DSA in all six parameter sets, one code path each",
     "Same tests on the Dart VM, JavaScript and WebAssembly",
+    "OpenSSL 3.6 agrees on every parameter set and on the hybrid",
     "ECDH on P-384: 1,580 Wycheproof runs and the RFC 5903 answer",
     "Timing measured on 22 secret-dependent operations",
     "Decoders fuzzed with 9,400 damaged inputs on every commit",
     "No division on secrets and no BigInt, enforced by tests",
-    "Public API pinned by a snapshot, releases published from CI",
 ]
 
 NOT_YET = [
     "Independent review",
     "FIPS 140-3 validation",
-    "Exchange with another implementation",
+    "A TLS handshake with the hybrid",
     "Two timing findings are open",
-    "A known answer for the hybrid",
+    "Timing in JavaScript and WebAssembly",
     "Phones, other browsers, a second maintainer",
 ]
 

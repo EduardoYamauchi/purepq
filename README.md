@@ -163,8 +163,8 @@ Read this before using it:
   an input to the TLS 1.3 key schedule, not a key. RFC 10024 says its
   security analysis relies on the TLS 1.3 transcript and that the same
   combination cannot be assumed to hold up in other protocols.
-- The RFC has no test vectors, so there is no known answer for the group
-  as a whole. See [What is tested](#what-is-tested).
+- The RFC has no test vectors. The known answers of the tests are
+  exchanges with OpenSSL. See [What is tested](#what-is-tested).
 - ECDH on P-384 is internal. The package does not offer it as an API of its
   own, and it does not implement the other two groups of the RFC.
 
@@ -275,11 +275,20 @@ arithmetic on `BigInt` in the tests: every operation on edge values and
 random values, and the addition law on equal points, opposite points and
 the point at infinity.
 
-RFC 10024 has no test vectors. For the hybrid the tests check the sizes
-and the order of the parts against the RFC, and that each part is the
-output of the ECDH or ML-KEM code tested above. That shows the parts are
-right and that they are put together as the text says. It is weaker than
-a known answer from another implementation.
+RFC 10024 has no test vectors, so the known answers for the hybrid are
+six exchanges with OpenSSL 3.6.5, recorded in
+[`test/support/hybrid_openssl_vectors.dart`](test/support/hybrid_openssl_vectors.dart).
+In three of them OpenSSL played the server and answered a client share of
+this package. In the other three it played the client and opened the
+answer of this package. OpenSSL computed every shared secret in the file,
+and the tests derive the same 80 bytes on the Dart VM, in JavaScript and
+in WebAssembly.
+[`tool/generate_hybrid_vectors.py`](tool/generate_hybrid_vectors.py)
+records such exchanges through the `libcrypto` of OpenSSL.
+
+The tests also check the sizes and the order of the parts against the
+RFC, and that each part is the output of the ECDH or ML-KEM code tested
+above.
 
 ### Exchange with OpenSSL
 
@@ -337,7 +346,7 @@ without it.
   the source and the snapshot disagree, so the API cannot change by
   accident.
 
-The suite has 484 tests on the Dart VM and 438 on each web target. Of the
+The suite has 492 tests on the Dart VM and 446 on each web target. Of the
 46 that run on the VM only, 22 read the source tree and 24 call OpenSSL.
 Line coverage of
 `lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
@@ -363,8 +372,6 @@ comes from, the commit it was taken at and its SHA-256 digest.
 - **A TLS handshake.** ML-KEM and ML-DSA exchange keys and signatures
   with OpenSSL in the tests. The hybrid has not completed a handshake with
   a TLS stack.
-- **A known answer for the hybrid.** RFC 10024 has none. Its two halves
-  are tested separately.
 - **Other hybrids and curves.** X25519MLKEM768 and SecP256r1MLKEM768 are
   not implemented, and neither are X25519, Ed25519 or P-256.
 - **Constant-time execution.** Dart cannot guarantee it. The source avoids
@@ -399,7 +406,7 @@ one run of three. Neither is a guarantee. The
 [risk register](doc/SECURITY_REVIEW.md) lists the known weaknesses with
 their status.
 
-![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 22 operations, decoders fuzzed with 9,400 inputs, no division on secrets, public API pinned by a snapshot. Not yet: independent review, FIPS 140-3 validation, an exchange with another implementation, two open timing findings, a known answer for the hybrid, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
+![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 22 operations, decoders fuzzed with 9,400 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, two open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
 
 ### Timing
 

@@ -40,8 +40,8 @@ import 'p384/ecdh.dart';
 /// * It does not authenticate anyone.
 /// * The ECDH half is not post-quantum. The ML-KEM half is.
 /// * RFC 10024 contains no test vectors. The two halves are tested against
-///   published vectors separately, and the way they are put together is
-///   tested against the sizes and the order the RFC states.
+///   published vectors separately, and the whole against exchanges with
+///   OpenSSL in both roles, in which OpenSSL computed the shared secret.
 ///
 /// A share from the other side that fails a check raises a
 /// [PurePqException]. RFC 10024 tells a TLS endpoint to abort the

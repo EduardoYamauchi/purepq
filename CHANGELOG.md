@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Known answers for the hybrid SecP384r1MLKEM1024 from OpenSSL 3.6.5: six
+  recorded exchanges, three with OpenSSL as the server and three with
+  OpenSSL as the client, in which OpenSSL computed the shared secret. The
+  tests derive the same secret on the Dart VM, in JavaScript and in
+  WebAssembly. `tool/generate_hybrid_vectors.py` records the exchanges.
 - Tests that exchange keys, ciphertexts and signatures with OpenSSL for
   every parameter set of ML-KEM and ML-DSA, in
   `test/interop/openssl_interop_test.dart`. Both sides also derive the

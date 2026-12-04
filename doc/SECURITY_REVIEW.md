@@ -14,7 +14,7 @@ Last updated: 2026-12-04, for version 0.1.0-dev.1.
 | ML-KEM correctness | 80 NIST ACVP cases and 570, 575 and 580 Wycheproof cases for ML-KEM-512, ML-KEM-768 and ML-KEM-1024: key generation, encapsulation, decapsulation, key checks, malformed inputs | All pass |
 | ML-DSA correctness | 160 NIST ACVP cases and 339, 393 and 406 Wycheproof cases for ML-DSA-44, ML-DSA-65 and ML-DSA-87: key generation, hedged and deterministic signing, verification, malformed inputs | All pass |
 | ECDH on P-384 correctness | Wycheproof: 790 cases with the key as an encoded point, and the 790 of 1047 SubjectPublicKeyInfo cases whose key is a plain uncompressed point. The RFC 5903 test vector. Field arithmetic and group law compared with textbook arithmetic on `BigInt`, including equal points, opposite points and the point at infinity | All pass. 257 SubjectPublicKeyInfo cases with other encodings are not run |
-| Hybrid SecP384r1MLKEM1024 | Sizes and order of the parts against RFC 10024 sections 4.1 to 4.3, each part against the ECDH and ML-KEM code, validation of both shares | All pass. No known answer exists, see R-12 |
+| Hybrid SecP384r1MLKEM1024 | Six exchanges with OpenSSL 3.6.5, three in each role, in which OpenSSL computed the shared secret. Sizes and order of the parts against RFC 10024 sections 4.1 to 4.3, each part against the ECDH and ML-KEM code, validation of both shares | All pass. See R-12 |
 | Exchange with OpenSSL | 24 tests against the `openssl` command line tool, run with OpenSSL 3.6.5: the key pair from a seed, encapsulation and decapsulation in both directions, the secret of a damaged ciphertext, signatures in both directions with and without a context, and deterministic signatures byte for byte, for every parameter set of ML-KEM and ML-DSA | All pass. The tests skip themselves without OpenSSL 3.5 or later |
 | SHA-3, SHAKE, SHA-384 and SHA-512 correctness | 25 input lengths each against Python's `hashlib`, and the vectors above, which exercise SHA-3 and SHAKE throughout | All pass |
 | Platform equivalence | The same tests and vectors on the Dart VM, JavaScript and WebAssembly | All pass |
@@ -80,7 +80,7 @@ it applies.
 | R-09 | Single maintainer | Medium | Open |
 | R-10 | No comparison with another implementation | Medium | Mitigated by tests against OpenSSL |
 | R-11 | Tested on one machine and one browser | Low | Open |
-| R-12 | The hybrid has no known answer and is not a protocol | Medium | Open, API marked experimental |
+| R-12 | The hybrid has no published known answer and is not a protocol | Medium | Known answers from OpenSSL. No TLS handshake. API marked experimental |
 | R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed, one timing finding open |
 
 ### R-01 Division by q on secret values
@@ -426,15 +426,29 @@ did not run on a phone, on another processor, in another browser or under
 Node.js. The package declares Dart 3.9 as its minimum SDK, and that
 version was not run locally.
 
-### R-12 The hybrid has no known answer and is not a protocol
+### R-12 The hybrid has no published known answer and is not a protocol
 
 `SecP384r1MlKem1024` implements the group SecP384r1MLKEM1024 of RFC 10024.
 The RFC has no test vectors, and no vector for this group was found in the
-two vector sources the package uses. The tests therefore check the two
-halves separately and the way they are put together against the text of
+two vector sources the package uses. The tests check the two halves
+separately and the way they are put together against the text of
 sections 4.1 to 4.3. An error in reading the text would not be caught by
-a test written from the same reading. A handshake with a TLS stack that
-supports the group would close this gap and has not been done.
+a test written from the same reading.
+
+Since 2026-12-04 the tests also hold six exchanges with OpenSSL 3.6.5,
+which implements the group for its TLS stack.
+`tool/generate_hybrid_vectors.py` calls the key encapsulation interface of
+`libcrypto` with the group name. In three exchanges OpenSSL took a client
+share of this package and returned a server share and a shared secret. In
+three it made the client share and computed the shared secret from the
+server share of this package. The tests derive the same shared secret in
+all six. This shows that both implementations read the layout of the
+shares and of the secret the same way.
+
+What remains open: the exchanges used the key encapsulation interface,
+not a TLS connection. A handshake with a TLS stack has not been done,
+because this package is not a TLS implementation. The comparison is with
+one implementation at one version.
 
 The class returns the concatenation of the two shared secrets, which is
 what the RFC defines. RFC 10024 states in section 6 that its security
