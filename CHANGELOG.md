@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-dev.2
+
+Second development release. The public API of 0.1.0-dev.1 is unchanged,
+and the API may still change before 0.1.0.
 
 - The README has an API stability section that says what 1.0.0 will
   promise. The hybrid stays outside that promise while it is experimental.
