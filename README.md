@@ -281,6 +281,28 @@ output of the ECDH or ML-KEM code tested above. That shows the parts are
 right and that they are put together as the text says. It is weaker than
 a known answer from another implementation.
 
+### Exchange with OpenSSL
+
+The tests exchange keys, ciphertexts and signatures with the `openssl`
+command line tool for every parameter set of ML-KEM and ML-DSA. OpenSSL
+was written independently of this package. The run on the test machine
+used OpenSSL 3.6.5.
+
+- Both sides derive the same public key and the same private key from a
+  seed.
+- OpenSSL decapsulates what the package encapsulates, and the package
+  decapsulates what OpenSSL encapsulates.
+- Both sides return the same secret for a damaged ciphertext.
+- The package verifies what OpenSSL signs and OpenSSL verifies what the
+  package signs, with and without a context. A signature checked with the
+  wrong context fails on both sides.
+- Deterministic signatures of the same key and message are the same bytes
+  on both sides.
+
+That is 24 tests, four for each parameter set. They need OpenSSL 3.5 or
+later, the first release with these algorithms, and skip themselves
+without it.
+
 ### Other tests
 
 - Known answers for SHA-3, SHAKE, SHA-384 and SHA-512 from Python's
@@ -315,8 +337,9 @@ a known answer from another implementation.
   the source and the snapshot disagree, so the API cannot change by
   accident.
 
-The suite has 460 tests on the Dart VM and 438 on each web target. The 22
-that run on the VM only read the source tree. Line coverage of
+The suite has 484 tests on the Dart VM and 438 on each web target. Of the
+46 that run on the VM only, 22 read the source tree and 24 call OpenSSL.
+Line coverage of
 `lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
 does not reach is the JavaScript branch of the P-384 multiplication, which
 the JavaScript run executes.
@@ -337,9 +360,8 @@ comes from, the commit it was taken at and its SHA-256 digest.
 
 - **Independent review.** Nobody outside the project has reviewed the code.
 - **FIPS 140-3 validation.** The package is not a validated module.
-- **Interoperability with another implementation.** The tests compare the
-  package with published vectors. They do not exchange keys or signatures
-  with another library, and the hybrid has not completed a handshake with
+- **A TLS handshake.** ML-KEM and ML-DSA exchange keys and signatures
+  with OpenSSL in the tests. The hybrid has not completed a handshake with
   a TLS stack.
 - **A known answer for the hybrid.** RFC 10024 has none. Its two halves
   are tested separately.

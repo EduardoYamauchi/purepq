@@ -15,6 +15,7 @@ Last updated: 2026-12-04, for version 0.1.0-dev.1.
 | ML-DSA correctness | 160 NIST ACVP cases and 339, 393 and 406 Wycheproof cases for ML-DSA-44, ML-DSA-65 and ML-DSA-87: key generation, hedged and deterministic signing, verification, malformed inputs | All pass |
 | ECDH on P-384 correctness | Wycheproof: 790 cases with the key as an encoded point, and the 790 of 1047 SubjectPublicKeyInfo cases whose key is a plain uncompressed point. The RFC 5903 test vector. Field arithmetic and group law compared with textbook arithmetic on `BigInt`, including equal points, opposite points and the point at infinity | All pass. 257 SubjectPublicKeyInfo cases with other encodings are not run |
 | Hybrid SecP384r1MLKEM1024 | Sizes and order of the parts against RFC 10024 sections 4.1 to 4.3, each part against the ECDH and ML-KEM code, validation of both shares | All pass. No known answer exists, see R-12 |
+| Exchange with OpenSSL | 24 tests against the `openssl` command line tool, run with OpenSSL 3.6.5: the key pair from a seed, encapsulation and decapsulation in both directions, the secret of a damaged ciphertext, signatures in both directions with and without a context, and deterministic signatures byte for byte, for every parameter set of ML-KEM and ML-DSA | All pass. The tests skip themselves without OpenSSL 3.5 or later |
 | SHA-3, SHAKE, SHA-384 and SHA-512 correctness | 25 input lengths each against Python's `hashlib`, and the vectors above, which exercise SHA-3 and SHAKE throughout | All pass |
 | Platform equivalence | The same tests and vectors on the Dart VM, JavaScript and WebAssembly | All pass |
 | Input validation | Wrong lengths, unreduced ML-KEM coefficients, corrupted decapsulation keys, out-of-range ML-DSA secrets, non-canonical hint encodings, inconsistent private keys | Rejected |
@@ -77,7 +78,7 @@ it applies.
 | R-07 | Fault injection during signing | Low | Mitigated |
 | R-08 | Compromise of the release pipeline | High | Mitigated for releases after 0.1.0-dev.1 |
 | R-09 | Single maintainer | Medium | Open |
-| R-10 | No comparison with another implementation | Medium | Open |
+| R-10 | No comparison with another implementation | Medium | Mitigated by tests against OpenSSL |
 | R-11 | Tested on one machine and one browser | Low | Open |
 | R-12 | The hybrid has no known answer and is not a protocol | Medium | Open, API marked experimental |
 | R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed, one timing finding open |
@@ -406,10 +407,17 @@ The project has one maintainer. Reviews and co-maintainers are welcome.
 
 ### R-10 No comparison with another implementation
 
-The tests compare the package with published vectors. Keys, ciphertexts
-and signatures have not been exchanged with another library such as
-OpenSSL. The vectors come from two independent sources, which lowers the
-risk and does not remove it.
+Until 2026-12-04 the tests compared the package with published vectors
+only. `test/interop/openssl_interop_test.dart` now exchanges keys,
+ciphertexts and signatures with the `openssl` command line tool for every
+parameter set of ML-KEM and ML-DSA, in both directions. The two sides also
+derive the same key pair from a seed, return the same secret for a damaged
+ciphertext and produce the same deterministic signature. The run used
+OpenSSL 3.6.5 on macOS.
+
+What remains: one other implementation and one version of it. The tests
+skip themselves where the installed OpenSSL is older than 3.5, so a
+machine without it does not repeat the comparison.
 
 ### R-11 Tested on one machine and one browser
 

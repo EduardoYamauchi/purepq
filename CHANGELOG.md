@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Tests that exchange keys, ciphertexts and signatures with OpenSSL for
+  every parameter set of ML-KEM and ML-DSA, in
+  `test/interop/openssl_interop_test.dart`. Both sides also derive the
+  same key pair from a seed and produce the same deterministic signature.
+  All 24 pass with OpenSSL 3.6.5. They skip themselves without OpenSSL
+  3.5 or later.
 - `tool/benchmark.dart` times every public operation at every parameter
   set. The README has a Speed section with the numbers of an Apple M2 Max
   and the same operations in OpenSSL 3.6.5 for scale.
