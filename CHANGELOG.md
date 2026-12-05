@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+Documentation only. The code is that of 1.1.0.
+
+- The README starts with a section on the three packages, `cnsa`,
+  `purepq` and `http_pq`, says which one to use when, and explains why
+  none of them takes third-party code.
+
 ## 1.1.0
 
 Adds JSON Web Tokens signed with ML-DSA. The API of 1.0.0 is unchanged.

@@ -5,13 +5,13 @@ independent audit. Its purpose is to say plainly what was checked, what is
 known to be weak and what is open, so that a reviewer can start from the
 real picture.
 
-Last updated: 2026-12-05, for version 1.1.0.
+Last updated: 2026-12-05, for version 1.1.1.
 
 Version 1.0.0 promises a stable API and nothing else. It was released
 with every risk below in the state the table shows.
 
 Version 1.1.0 adds the JSON Web Token layer, which R-14 covers. No other
-risk changed.
+risk changed. Version 1.1.1 changes the documentation only.
 
 ## What was checked
 
