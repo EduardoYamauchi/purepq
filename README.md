@@ -26,8 +26,6 @@ Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
 - **One experimental hybrid.** SecP384r1MLKEM1024 from RFC 10024, which
   combines ECDH on P-384 with ML-KEM-1024.
 
-![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 22 operations, decoders fuzzed with 9,400 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, two open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
-
 This package is not FIPS 140-3 validated. Read
 [What is not covered](#what-is-not-covered) and
 [Security notes](#security-notes) before you rely on it.
@@ -496,6 +494,8 @@ found no dependence on secrets in 21 of 22 operations and flagged one in
 one run of three. Neither is a guarantee. The
 [risk register](doc/SECURITY_REVIEW.md) lists the known weaknesses with
 their status.
+
+![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 22 operations, decoders fuzzed with 9,400 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, two open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
 
 ### Timing
 
