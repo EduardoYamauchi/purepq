@@ -64,6 +64,23 @@ void main() {
 [`example/purepq_example.dart`](example/purepq_example.dart) combines the
 two in a signed key exchange.
 
+## What purepq is
+
+NIST published two lattice standards in 2024 to replace RSA and elliptic
+curves where quantum computers are a concern. `purepq` implements both in
+every parameter set, so you can match the strength a peer or a protocol
+asks for:
+
+| Purpose | Algorithm | Standard | API |
+| --- | --- | --- | --- |
+| Key establishment | ML-KEM-512, ML-KEM-768, ML-KEM-1024 | FIPS 203 | `MlKem` |
+| Digital signatures | ML-DSA-44, ML-DSA-65, ML-DSA-87 | FIPS 204 | `MlDsa` |
+| Signed tokens | JSON Web Tokens with ML-DSA | RFC 9964 | `MlDsaJwt` |
+| Hybrid key agreement, experimental | SecP384r1MLKEM1024 | RFC 10024 | `SecP384r1MlKem1024` |
+
+To follow CNSA 2.0, use only ML-KEM-1024 and ML-DSA-87, or use `cnsa`,
+which offers nothing else.
+
 ## Related packages
 
 | Package | Use it for |

@@ -4,7 +4,8 @@
 
 Documentation only. The code is that of 1.1.0.
 
-- After Quick start, the README has a short section on the related
+- After Quick start, the README has a section that says what the
+  package offers, in a table, and a short section on the related
   packages, `cnsa`, `purepq` and `http_pq`, and why none of them takes
   third-party code.
 
