@@ -4,9 +4,9 @@
 
 Documentation only. The code is that of 1.1.0.
 
-- The README starts with a section on the three packages, `cnsa`,
-  `purepq` and `http_pq`, says which one to use when, and explains why
-  none of them takes third-party code.
+- After Quick start, the README has a short section on the related
+  packages, `cnsa`, `purepq` and `http_pq`, and why none of them takes
+  third-party code.
 
 ## 1.1.0
 
