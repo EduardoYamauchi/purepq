@@ -45,7 +45,7 @@ MACHINE = "Apple M2 Max · macOS 27.2.1 · Dart 3.12.0, compiled ahead of time �
 RUNNERS = "GitHub Actions shared x64 runners · Dart 3.14.2, compiled ahead of time · 2026-12-04"
 
 # The code the numbers were measured on. A release sets this to its version.
-VERSION = "purepq 1.0.0"
+VERSION = "purepq 1.1.0"
 SOURCE = "github.com/EduardoYamauchi/purepq"
 
 

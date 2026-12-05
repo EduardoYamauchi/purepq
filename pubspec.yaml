@@ -3,7 +3,7 @@ description: >-
   Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
   (FIPS 204) in every parameter set. No dependencies, checked against NIST
   ACVP and Wycheproof vectors.
-version: 1.0.0
+version: 1.1.0
 repository: https://github.com/EduardoYamauchi/purepq
 issue_tracker: https://github.com/EduardoYamauchi/purepq/issues
 topics:
@@ -11,6 +11,7 @@ topics:
   - post-quantum
   - ml-kem
   - ml-dsa
+  - jwt
 
 environment:
   sdk: ^3.9.0

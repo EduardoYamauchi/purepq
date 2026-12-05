@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+Adds JSON Web Tokens signed with ML-DSA. The API of 1.0.0 is unchanged.
 
 - `MlDsaJwt`, `MlDsaJws` and `MlDsaJwk`: JSON Web Tokens, JSON Web
   Signatures and JSON Web Keys with ML-DSA, as RFC 9964 defines them. They
@@ -11,6 +13,8 @@
   `dart:typed_data`, and the test that guards this names the one exception.
 - SHA-256 was added for the key thumbprint. It is internal.
 - No existing class changed.
+- The risk register in `doc/SECURITY_REVIEW.md` gains R-14 for the new
+  layer. Every other risk keeps the status it had in 1.0.0.
 
 ## 1.0.0
 

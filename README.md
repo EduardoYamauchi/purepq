@@ -21,6 +21,8 @@ Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
   JavaScript and compiled to WebAssembly.
 - **Checked against published vectors.** 720 NIST ACVP cases and 2863
   Project Wycheproof cases pass for the two lattice algorithms.
+- **JSON Web Tokens with ML-DSA.** Tokens, signatures and keys as RFC 9964
+  defines them, checked against the examples of that RFC.
 - **One experimental hybrid.** SecP384r1MLKEM1024 from RFC 10024, which
   combines ECDH on P-384 with ML-KEM-1024.
 
