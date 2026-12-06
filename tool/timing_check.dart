@@ -769,6 +769,7 @@ void main(List<String> arguments) {
   if (arguments.contains('--diagnose')) {
     // Informational: every case is measured several times and the exit
     // code is always 0.
+    final rows = <String>[];
     for (final timingCase in buildDiagnosis()) {
       stdout
         ..writeln(timingCase.name)
@@ -777,13 +778,21 @@ void main(List<String> arguments) {
         final result = measure(timingCase);
         final verdict = result.t.abs() >= threshold ? 'flagged' : 'ok';
         stdout.writeln('  ${describeResult(result)}   $verdict');
+        rows.add(summaryRow(timingCase, result, verdict, counts: false));
       }
     }
     stdout.writeln('sink: $sink');
+    writeSummary(
+      'Cases with an open finding',
+      'For information: these cases have open findings in '
+          'doc/SECURITY_REVIEW.md, and each is measured several times.',
+      rows,
+    );
     return;
   }
 
   var failed = false;
+  final rows = <String>[];
   for (final timingCase in buildCases()) {
     final result = measure(timingCase);
     final flagged = result.t.abs() >= threshold;
@@ -800,6 +809,14 @@ void main(List<String> arguments) {
       ..writeln(timingCase.name)
       ..writeln('  ${timingCase.classA} against ${timingCase.classB}')
       ..writeln('  ${describeResult(result)}   $verdict');
+    rows.add(
+      summaryRow(
+        timingCase,
+        result,
+        verdict,
+        counts: !timingCase.isPublic && flagged != timingCase.isControl,
+      ),
+    );
   }
 
   stdout
@@ -809,5 +826,72 @@ void main(List<String> arguments) {
       'its rejection loop varies by design.',
     )
     ..writeln('sink: $sink');
+  writeSummary(
+    'Timing check',
+    failed
+        ? 'A case that counts was flagged. It is in bold. A shared runner is '
+              'noisy: measure it again before trusting or dismissing it, and '
+              'read it before any release.'
+        : 'No case that counts was flagged.',
+    rows,
+  );
   exitCode = failed ? 1 : 0;
+}
+
+/// One row of the table [writeSummary] writes. [counts] puts it in bold.
+String summaryRow(
+  TimingCase timingCase,
+  TimingResult result,
+  String verdict, {
+  required bool counts,
+}) {
+  final difference =
+      100 * (result.meanA - result.meanB) / ((result.meanA + result.meanB) / 2);
+  final cells = [
+    timingCase.name,
+    '${timingCase.classA} against ${timingCase.classB}',
+    result.t.toStringAsFixed(2),
+    '${difference.toStringAsFixed(3)}%',
+    verdict,
+  ].map((cell) => counts ? '**$cell**' : cell);
+  return '| ${cells.join(' | ')} |';
+}
+
+/// Appends [rows] to the file that GITHUB_STEP_SUMMARY names, under a
+/// heading with [title], the processor model and [note]. Does nothing
+/// outside GitHub Actions, so a flagged case shows on the page of the run
+/// and not only in the log.
+void writeSummary(String title, String note, List<String> rows) {
+  final path = Platform.environment['GITHUB_STEP_SUMMARY'];
+  if (path == null || path.isEmpty) return;
+  File(path).writeAsStringSync(
+    [
+      '### $title',
+      '',
+      'Processor: ${processorModel()}. Threshold |t| < $threshold.',
+      '',
+      note,
+      '',
+      '| Case | Classes | t | Difference | Verdict |',
+      '| --- | --- | --- | --- | --- |',
+      ...rows,
+      '',
+      '',
+    ].join('\n'),
+    mode: FileMode.append,
+  );
+}
+
+/// The model name of the processor on Linux, or a placeholder elsewhere.
+String processorModel() {
+  try {
+    for (final line in File('/proc/cpuinfo').readAsLinesSync()) {
+      if (line.startsWith('model name')) {
+        return line.substring(line.indexOf(':') + 1).trim();
+      }
+    }
+  } on FileSystemException {
+    // Not Linux.
+  }
+  return 'not known';
 }

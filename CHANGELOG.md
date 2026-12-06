@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Tooling:
+
+- The timing check writes a table of its results and the processor model
+  to the summary of the CI run, with flagged cases in bold, so they show on
+  the page of the run and not only in the log.
+- `./timing_check --diagnose`, which repeats the cases with an open
+  finding, writes its table to the summary as well.
+
 ## 1.1.1
 
 Documentation only. The code is that of 1.1.0.
