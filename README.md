@@ -614,7 +614,7 @@ dependencies are `test` and `lints`.
 imports anything other than `dart:math`, `dart:typed_data` and the package
 itself, or if a build hook, native source or binary appears. One file is
 allowed one more import: `lib/src/jose.dart` uses `dart:convert` for JSON
-and base64url. The GitHub
+and UTF-8. The GitHub
 Actions used by CI are pinned to commit hashes. The
 [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/EduardoYamauchi/purepq)
 checks run on the repository every week and on every push.

@@ -517,10 +517,22 @@ reject malformed tokens, other algorithms and critical extensions. No token
 was exchanged with another library or with an identity provider, so a
 difference in how another implementation reads the RFCs would not show.
 
-The layer reads JSON and base64url with `dart:convert` before it checks the
-signature, because the header has to be read first. It decodes the seed of
-a private JSON Web Key with the same decoder, which makes no promise about
-timing. The claims check covers `exp`, `nbf`, `iss` and `aud`. It does not
+The layer reads JSON with `dart:convert` before it checks the signature,
+because the header has to be read first. Up to 1.1.1 it also read and wrote
+base64url with `dart:convert`, whose codec maps characters through a table,
+so the seed of a private JSON Web Key touched table entries that depend on
+it. Since 1.1.2 base64url goes through `lib/src/internal/base64url.dart`,
+which computes the mapping with arithmetic. It uses the forms that the
+timing check of `cnsa` did not flag on AMD runners, where the other forms
+were flagged. One run on an Intel Xeon 8370C flagged the decoder of `cnsa`
+all the same (risk R-15 of `cnsa`). The timing check measures the
+seed in both directions, all-zero against random seeds. Three runs on the
+Apple M2 Max on 2026-12-06, ahead-of-time build with Dart 3.12, gave t of
+1.76, -1.89 and 1.31 for encoding and 0.46, 0.43 and 0.00 for decoding.
+These two cases came after the timing table above and are not counted in
+its 22. The x64 runners of CI measure them on every push. Turning a JSON Web Key into text, or text into the
+map that `MlDsaJwk.fromJson` takes, is left to the caller, and
+`dart:convert` does that with no promise about timing. The claims check covers `exp`, `nbf`, `iss` and `aud`. It does not
 look at `typ` or `jti`, and it keeps no record of tokens it has seen.
 
 ## Reporting

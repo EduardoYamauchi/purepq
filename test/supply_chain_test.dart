@@ -87,8 +87,8 @@ void main() {
           final allowed =
               uri == 'dart:math' ||
               uri == 'dart:typed_data' ||
-              // JSON and base64url exist only at the edge, in the layer
-              // that reads and writes JSON Web Tokens.
+              // JSON and UTF-8 exist only at the edge, in the layer that
+              // reads and writes JSON Web Tokens.
               (uri == 'dart:convert' &&
                   file.path.replaceAll(r'\', '/') == 'lib/src/jose.dart') ||
               uri.startsWith('package:purepq/') ||

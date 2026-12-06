@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+No change to the public API.
+
+Security:
+
+- The JSON Web Token layer reads and writes base64url with its own codec
+  instead of the one of `dart:convert`, which maps characters through a
+  table. That matters for the seed of a private JSON Web Key. The codec
+  computes the mapping with arithmetic and accepts exactly what the old
+  one accepted: a test compares the two on every length up to 100 bytes,
+  on every character and on 3000 damaged texts. Risk R-14 is updated.
+- The timing check has two more cases: encoding and decoding the seed of a
+  private JSON Web Key, all-zero against random seeds.
+
 Tooling:
 
 - The timing check writes a table of its results and the processor model

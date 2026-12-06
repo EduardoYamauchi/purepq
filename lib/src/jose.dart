@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'errors.dart';
+import 'internal/base64url.dart';
 import 'internal/bytes.dart';
 import 'internal/sha256.dart';
 import 'ml_dsa.dart';
@@ -9,26 +10,16 @@ import 'ml_dsa.dart';
 /// The key type RFC 9964 registers for ML-DSA keys: Algorithm Key Pair.
 const String _keyType = 'AKP';
 
-final RegExp _base64UrlAlphabet = RegExp(r'^[A-Za-z0-9_-]*$');
-
 /// Encodes [bytes] as base64url without padding (RFC 7515, section 2).
-String _encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+String _encode(Uint8List bytes) => base64UrlEncode(bytes);
 
 /// Decodes base64url without padding, or returns `null`.
 ///
 /// Padding, characters of the other base64 alphabet and an encoding whose
 /// unused trailing bits are not zero are all rejected, so every byte string
-/// has exactly one accepted spelling.
-Uint8List? _decode(String text) {
-  if (!_base64UrlAlphabet.hasMatch(text)) return null;
-  try {
-    return base64Url.decode(text.padRight((text.length + 3) & ~3, '='));
-  } on FormatException {
-    // The length is not one a byte string encodes to, or the unused
-    // trailing bits of the last character are not zero.
-    return null;
-  }
-}
+/// has exactly one accepted spelling. The private seed goes through the same
+/// decoder, which looks up no table with the characters.
+Uint8List? _decode(String text) => base64UrlDecode(text);
 
 /// Parses [bytes] as UTF-8 JSON and returns it if it is an object.
 Map<String, Object?>? _jsonObject(Uint8List bytes) {
