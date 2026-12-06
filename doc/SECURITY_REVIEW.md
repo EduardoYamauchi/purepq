@@ -5,7 +5,7 @@ independent audit. Its purpose is to say plainly what was checked, what is
 known to be weak and what is open, so that a reviewer can start from the
 real picture.
 
-Last updated: 2026-12-05, for version 1.1.1.
+Last updated: 2026-12-06, for version 1.1.2.
 
 Version 1.0.0 promises a stable API and nothing else. It was released
 with every risk below in the state the table shows.
