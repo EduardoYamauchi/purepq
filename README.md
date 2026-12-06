@@ -497,7 +497,7 @@ comes from, the commit it was taken at and its SHA-256 digest.
   reach new code.
 - **Phones, other browsers and Node.js.** The tests ran on macOS on an
   Apple M2 Max and in Chrome, and CI runs them on Linux on x64 with Chrome,
-  with Dart 3.9.0 and with the current stable SDK. Nothing was run on a
+  with Dart 3.10.0 and with the current stable SDK. Nothing was run on a
   phone, in another browser or under Node.js.
 - **Speed of a native library.** OpenSSL was 5 to 18 times faster on the
   test machine. The P-384 scalar multiplication is a plain Montgomery

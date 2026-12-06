@@ -476,7 +476,7 @@ repeat the comparison.
 ### R-11 Tested on one machine and one browser
 
 The tests ran on macOS on an Apple M2 Max, with Dart 3.12 and Chrome. CI
-runs them on Linux on x64 with Chrome, with Dart 3.9.0, the declared
+runs them on Linux on x64 with Chrome, with Dart 3.10.0, the declared
 minimum, and with the current stable SDK. They did not run on a phone, in
 another browser or under Node.js.
 
