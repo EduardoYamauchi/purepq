@@ -15,6 +15,14 @@ Security:
 - The timing check has two more cases: encoding and decoding the seed of a
   private JSON Web Key, all-zero against random seeds.
 
+Documentation:
+
+- The register has eight more CI runs of the two open timing findings and
+  a run of each on the Apple M2 Max with nothing else running. Neither
+  finding repeated within a job, and both stay open. The P-384 private
+  key range check was flagged once on an AMD EPYC 7763, for the first
+  time, and is recorded next to them.
+
 Tooling:
 
 - The timing check writes a table of its results and the processor model

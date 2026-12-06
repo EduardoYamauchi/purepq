@@ -331,6 +331,50 @@ What these numbers do and do not say:
   in the timing job, so every later run adds five measurements of each
   case with the processor model next to them.
 
+#### Eight more runs and a quiet machine, 2026-12-06
+
+The timing job of one push ran eight times: one Intel Xeon Platinum 8573C,
+five AMD EPYC 9V45 and two AMD EPYC 7763. Each run measures every case
+once and the two open cases five times more.
+
+| Case | Flagged | Largest \|t\| of the others |
+| --- | --- | --- |
+| ML-KEM reduction, main case and the five repeats | never | 2.15 |
+| ML-KEM reduction, null case | never | 1.84 |
+| ML-KEM reduction, fixed case | twice in one run, EPYC 9V45: 5.76 and 5.30 | 3.38 in the same run, 2.12 in the others |
+| The loop without the reduction | never | 2.29 |
+| P-384 field multiplication, main case | once, EPYC 7763: t of -11.71, difference -0.020% | 2.10 |
+| P-384 field multiplication, the five repeats | never | 2.93 |
+| P-384 field multiplication, null and fixed cases | never | 2.48 |
+| P-384 private key range check | once, EPYC 7763: t of -41.90, difference -0.014% | 1.16 |
+
+- The P-384 multiplication was flagged in its main case, and its five
+  repeats in the same job, on the same runner, stayed at 1.62 or below.
+  That is the same picture as run 7 above. The flags of this case are
+  three single events in seventeen runs on x64. Two were on AMD
+  processors. The processor of the third, run 2 above, was not logged.
+- The range check had never been flagged before. It compares a key with
+  the group order with no branch and no table, and both classes are valid
+  keys. Its t is large because the spread of that case is very small: the
+  difference is 0.014%. The other EPYC 7763 run gave 0.19. One flag does
+  not make a finding, and it is recorded here so a second one is not read
+  as the first.
+- The fixed case of the reduction compares one random input with many.
+  Its two flags came in a run where the all-zero case, which the finding
+  is about, stayed at 1.51 or below.
+
+On the Apple M2 Max, with nothing else running, three runs of the whole
+check gave -0.05, 1.14 and -0.49 for the reduction and -1.09, 0.39 and
+-1.36 for the P-384 multiplication. One run of `--diagnose` gave 35
+measurements, none flagged, the largest 2.38 in the null case of the
+reduction. The earlier flags on that machine were measured while it was
+in use.
+
+Both findings stay open. No flag repeated in the same job. Every flag
+whose processor was logged came from an AMD runner, as most of the flags
+of the Base64 codec of the package `cnsa` did (its risk R-15). No cause
+is identified.
+
 What this does not show:
 
 - The table is one processor, one operating system and one compiler, on a
