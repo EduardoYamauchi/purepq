@@ -41,11 +41,11 @@ THEMES = {
 SANS = "Inter, 'SF Pro Text', -apple-system, 'Helvetica Neue', Arial, sans-serif"
 MONO = "'JetBrains Mono', 'SF Mono', Menlo, monospace"
 
-MACHINE = "Apple M2 Max · macOS 27.2.1 · Dart 3.12.0, compiled ahead of time · 2026-12-04"
+MACHINE = "Apple M2 Max · macOS 27.2.1 · Dart 3.12.0, compiled ahead of time · 2026-12-11"
 RUNNERS = "GitHub Actions shared x64 runners · Dart 3.14.2, compiled ahead of time · 2026-12-04"
 
 # The code the numbers were measured on. A release sets this to its version.
-VERSION = "purepq 1.1.1"
+VERSION = "purepq 1.2.0"
 SOURCE = "github.com/EduardoYamauchi/purepq"
 
 
@@ -175,39 +175,39 @@ LEVELS = [
 
 SPEED = [
     ("ML-KEM key generation", [
-        ("ML-KEM-512", "s1", 0.195, 0.194, 0.200),
-        ("ML-KEM-768", "s2", 0.306, 0.305, 0.313),
-        ("ML-KEM-1024", "s3", 0.482, 0.481, 0.495),
+        ("ML-KEM-512", "s1", 0.211, 0.195, 0.239),
+        ("ML-KEM-768", "s2", 0.337, 0.307, 0.372),
+        ("ML-KEM-1024", "s3", 0.532, 0.486, 0.576),
     ]),
     ("ML-KEM encapsulate", [
-        ("ML-KEM-512", "s1", 0.193, 0.193, 0.197),
-        ("ML-KEM-768", "s2", 0.317, 0.317, 0.325),
-        ("ML-KEM-1024", "s3", 0.493, 0.493, 0.517),
+        ("ML-KEM-512", "s1", 0.209, 0.193, 0.234),
+        ("ML-KEM-768", "s2", 0.349, 0.318, 0.383),
+        ("ML-KEM-1024", "s3", 0.551, 0.500, 0.595),
     ]),
     ("ML-KEM decapsulate", [
-        ("ML-KEM-512", "s1", 0.241, 0.241, 0.248),
-        ("ML-KEM-768", "s2", 0.388, 0.388, 0.400),
-        ("ML-KEM-1024", "s3", 0.588, 0.587, 0.606),
+        ("ML-KEM-512", "s1", 0.265, 0.241, 0.293),
+        ("ML-KEM-768", "s2", 0.428, 0.391, 0.464),
+        ("ML-KEM-1024", "s3", 0.650, 0.595, 0.693),
     ]),
     ("ML-DSA key generation", [
-        ("ML-DSA-44", "s1", 0.716, 0.700, 0.733),
-        ("ML-DSA-65", "s2", 1.285, 1.281, 1.304),
-        ("ML-DSA-87", "s3", 2.163, 2.137, 2.238),
+        ("ML-DSA-44", "s1", 0.785, 0.720, 0.843),
+        ("ML-DSA-65", "s2", 1.43, 1.31, 1.51),
+        ("ML-DSA-87", "s3", 2.38, 2.22, 2.50),
     ]),
     ("ML-DSA sign", [
-        ("ML-DSA-44", "s1", 1.544, 0.968, 3.978),
-        ("ML-DSA-65", "s2", 2.512, 1.526, 6.322),
-        ("ML-DSA-87", "s3", 3.489, 2.526, 7.063),
+        ("ML-DSA-44", "s1", 1.68, 1.01, 5.01),
+        ("ML-DSA-65", "s2", 2.80, 1.62, 7.48),
+        ("ML-DSA-87", "s3", 3.95, 2.71, 7.81),
     ]),
     ("ML-DSA verify", [
-        ("ML-DSA-44", "s1", 0.759, 0.758, 0.773),
-        ("ML-DSA-65", "s2", 1.264, 1.261, 1.283),
-        ("ML-DSA-87", "s3", 2.165, 2.160, 2.245),
+        ("ML-DSA-44", "s1", 0.849, 0.774, 0.903),
+        ("ML-DSA-65", "s2", 1.41, 1.30, 1.49),
+        ("ML-DSA-87", "s3", 2.39, 2.25, 2.50),
     ]),
     ("SecP384r1MLKEM1024", [
-        ("client key share", "muted", 5.361, 5.345, 5.414),
-        ("server response", "muted", 10.228, 10.219, 10.321),
-        ("client finish", "muted", 5.382, 5.375, 5.414),
+        ("client key share", "muted", 5.74, 5.51, 6.05),
+        ("server response", "muted", 11.13, 10.75, 11.79),
+        ("client finish", "muted", 5.87, 5.57, 6.24),
     ]),
 ]
 
@@ -424,7 +424,7 @@ CHECKED = [
     "Same tests on the Dart VM, JavaScript and WebAssembly",
     "OpenSSL 3.6 agrees on every parameter set and on the hybrid",
     "ECDH on P-384: 1,580 Wycheproof runs and the RFC 5903 answer",
-    "Timing measured on 22 secret-dependent operations",
+    "Timing measured on 24 secret-dependent operations",
     "Decoders fuzzed with 9,400 damaged inputs on every commit",
     "No division on secrets and no BigInt, enforced by tests",
 ]
@@ -480,7 +480,7 @@ def evidence():
         "What is verified, and what is not",
         "Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA (FIPS 204), and one experimental hybrid.",
         "\n".join(out),
-        "2026-12-04 · the README and doc/SECURITY_REVIEW.md hold the evidence",
+        "2026-12-11 · the README and doc/SECURITY_REVIEW.md hold the evidence",
     )
 
 

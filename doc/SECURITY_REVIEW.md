@@ -5,7 +5,7 @@ independent audit. Its purpose is to say plainly what was checked, what is
 known to be weak and what is open, so that a reviewer can start from the
 real picture.
 
-Last updated: 2026-12-06, for version 1.1.2.
+Last updated: 2026-12-11, for version 1.2.0.
 
 Version 1.0.0 promises a stable API and nothing else. It was released
 with every risk below in the state the table shows.
@@ -374,6 +374,17 @@ Both findings stay open. No flag repeated in the same job. Every flag
 whose processor was logged came from an AMD runner, as most of the flags
 of the Base64 codec of the package `cnsa` did (its risk R-15). No cause
 is identified.
+
+#### Three runs for 1.2.0, 2026-12-11
+
+The code of 1.2.0 is that of 1.1.2. Three runs of the whole check on the
+Apple M2 Max, ahead-of-time build with Dart 3.12, with other programs open
+and a load average between 2.4 and 2.8, flagged none of the 24
+secret-dependent cases. The largest values were 3.05 for the comparison of
+byte strings, 2.84 for the high and low bits of ML-DSA-87 and 2.48 for the
+P-384 private key range check. The ML-KEM reduction gave 1.26, 0.20 and
+0.96, and the P-384 multiplication 1.06, 1.23 and 0.11. The control was
+flagged in every run, between 1,494 and 3,198. Both findings stay open.
 
 What this does not show:
 
