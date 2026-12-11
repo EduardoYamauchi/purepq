@@ -1,9 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
+
+No change to the public API.
+
+Compatibility:
 
 - The minimum Dart SDK is now 3.10.0, and CI tests 3.10.0 next to the
   current stable SDK. Projects on Dart 3.9 keep resolving to 1.1.2.
+
+Documentation:
+
+- Speed, the comparison with OpenSSL and the charts are measured again for
+  1.2.0, with three more runs of the timing check, none of them flagged.
 
 ## 1.1.2
 

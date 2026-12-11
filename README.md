@@ -512,7 +512,7 @@ one run of three. Neither is a guarantee. The
 [risk register](doc/SECURITY_REVIEW.md) lists the known weaknesses with
 their status.
 
-![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 22 operations, decoders fuzzed with 9,400 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, two open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
+![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 24 operations, decoders fuzzed with 9,400 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, two open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
 
 ### Timing
 
@@ -551,6 +551,13 @@ gave this:
 - The control with an early exit was far above the threshold in every run.
 
 The machine was running other work during the measurement.
+
+For 1.2.0 the check ran three more times on the same machine on
+2026-12-11, with other programs open and a load average between 2.4 and
+2.8. None of the 24 secret-dependent cases, which now include the base64url
+codec of private JSON Web Keys, reached the threshold. The largest value
+was 3.05, on the comparison of byte strings. The ML-KEM reduction stayed at
+1.26 or below.
 
 CI runs the same check on shared x64 runners. In the eight runs after the
 change to masks listed in the changelog, the ML-KEM reduction was not
@@ -622,35 +629,38 @@ checks run on the repository every week and on every push.
 ## Speed
 
 Measured on an Apple M2 Max with macOS 27.2.1 and Dart 3.12.0, compiled
-ahead of time, on 2026-12-04. Each operation is timed call by call for
-about one second. Lower is better.
+ahead of time, on 2026-12-11 for 1.2.0. Each operation is timed call by
+call for about one second. Lower is better. Other programs were open
+during the measurement. The arithmetic is the same as in 1.1.2, whose
+numbers, measured on a quieter machine on 2026-12-04, were 4% to 13%
+lower.
 
 ![Dot plot of time per operation on a log scale for every parameter set of ML-KEM and ML-DSA and for the three steps of the hybrid. The same numbers are in the tables below.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/speed-dark.png)
 
 | Operation | ML-KEM-512 | ML-KEM-768 | ML-KEM-1024 |
 | --- | --- | --- | --- |
-| Key generation | 0.20 ms | 0.31 ms | 0.48 ms |
-| Encapsulate | 0.19 ms | 0.32 ms | 0.49 ms |
-| Decapsulate | 0.24 ms | 0.39 ms | 0.59 ms |
+| Key generation | 0.21 ms | 0.34 ms | 0.53 ms |
+| Encapsulate | 0.21 ms | 0.35 ms | 0.55 ms |
+| Decapsulate | 0.27 ms | 0.43 ms | 0.65 ms |
 
 | Operation | ML-DSA-44 | ML-DSA-65 | ML-DSA-87 |
 | --- | --- | --- | --- |
-| Key generation | 0.72 ms | 1.28 ms | 2.16 ms |
-| Sign, median | 1.54 ms | 2.51 ms | 3.49 ms |
-| Sign, 5th to 95th percentile | 0.97 to 3.98 ms | 1.53 to 6.32 ms | 2.53 to 7.06 ms |
-| Verify | 0.76 ms | 1.26 ms | 2.17 ms |
+| Key generation | 0.79 ms | 1.43 ms | 2.38 ms |
+| Sign, median | 1.68 ms | 2.80 ms | 3.95 ms |
+| Sign, 5th to 95th percentile | 1.01 to 5.01 ms | 1.62 to 7.48 ms | 2.71 to 7.81 ms |
+| Verify | 0.85 ms | 1.41 ms | 2.39 ms |
 
 | SecP384r1MLKEM1024 | Median |
 | --- | --- |
-| Client key share | 5.36 ms |
-| Server response | 10.2 ms |
-| Client finish | 5.38 ms |
+| Client key share | 5.74 ms |
+| Server response | 11.1 ms |
+| Client finish | 5.87 ms |
 
 The values are medians. Outside signing, the 5th and the 95th percentile
-are within 5% of the median. ML-DSA signing has a wide spread because the
+are within 10% of the median. ML-DSA signing has a wide spread because the
 algorithm retries until a candidate signature is safe to publish.
 
-The hybrid is slower than ML-KEM-1024 alone, which takes 0.5 to 0.6 ms
+The hybrid is slower than ML-KEM-1024 alone, which takes 0.5 to 0.7 ms
 per step. The client runs one P-384 scalar multiplication in each of its
 two steps and the server runs two.
 
@@ -659,12 +669,12 @@ measured with `openssl speed` for one second per operation:
 
 | Operation | OpenSSL 3.6.5 | This package | Ratio |
 | --- | --- | --- | --- |
-| ML-KEM-512 key generation, encapsulate, decapsulate | 0.019, 0.014, 0.022 ms | 0.20, 0.19, 0.24 ms | 10 to 14 |
-| ML-KEM-768 | 0.030, 0.020, 0.030 ms | 0.31, 0.32, 0.39 ms | 10 to 16 |
-| ML-KEM-1024 | 0.045, 0.027, 0.041 ms | 0.48, 0.49, 0.59 ms | 11 to 18 |
-| ML-DSA-44 key generation, sign, verify | 0.057, 0.32, 0.062 ms | 0.72, 1.54, 0.76 ms | 5 to 12 |
-| ML-DSA-65 | 0.10, 0.51, 0.095 ms | 1.28, 2.51, 1.26 ms | 5 to 13 |
-| ML-DSA-87 | 0.15, 0.60, 0.15 ms | 2.16, 3.49, 2.17 ms | 6 to 15 |
+| ML-KEM-512 key generation, encapsulate, decapsulate | 0.019, 0.014, 0.023 ms | 0.21, 0.21, 0.27 ms | 11 to 15 |
+| ML-KEM-768 | 0.033, 0.021, 0.032 ms | 0.34, 0.35, 0.43 ms | 10 to 17 |
+| ML-KEM-1024 | 0.047, 0.028, 0.043 ms | 0.53, 0.55, 0.65 ms | 11 to 20 |
+| ML-DSA-44 key generation, sign, verify | 0.061, 0.33, 0.065 ms | 0.79, 1.68, 0.85 ms | 5 to 13 |
+| ML-DSA-65 | 0.11, 0.53, 0.10 ms | 1.43, 2.80, 1.41 ms | 5 to 14 |
+| ML-DSA-87 | 0.15, 0.64, 0.16 ms | 2.38, 3.95, 2.39 ms | 6 to 16 |
 
 OpenSSL reports a mean and this package a median, so the ratios are
 approximate.
