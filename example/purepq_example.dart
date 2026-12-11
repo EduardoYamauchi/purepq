@@ -1,7 +1,7 @@
 // A signed key exchange with both algorithms of the package.
 //
 // Alice wants a shared secret with Bob. Bob has a long-term ML-DSA-65
-// signing key that Alice already trusts.
+// signing key, whose public key file in PEM Alice already trusts.
 //
 //   1. Bob creates a one-time ML-KEM-768 key pair and signs its public half.
 //   2. Alice checks the signature and encapsulates a shared secret.
@@ -21,9 +21,10 @@ const MlDsa dsa = MlDsa.mlDsa65;
 final Uint8List context = utf8.encode('purepq-example/key-exchange/v1');
 
 void main() {
-  // Bob's long-term identity. Alice obtained bobIdentity.publicKey earlier
-  // through a channel she trusts.
+  // Bob's long-term identity. He published the public key as a PEM file
+  // (RFC 9881), and Alice obtained it earlier through a channel she trusts.
   final bobIdentity = dsa.generateKeyPair();
+  final bobPublicKeyPem = dsa.publicKeyToPem(bobIdentity.publicKey);
 
   // 1. Bob: create a fresh KEM key pair and sign the encapsulation key.
   final bobKem = kem.generateKeyPair();
@@ -34,8 +35,9 @@ void main() {
   );
 
   // 2. Alice: refuse to continue unless the key really comes from Bob.
+  final bobPublicKey = dsa.publicKeyFromPem(bobPublicKeyPem);
   final isFromBob = dsa.verify(
-    bobIdentity.publicKey,
+    bobPublicKey,
     bobKem.encapsulationKey,
     keySignature,
     context: context,

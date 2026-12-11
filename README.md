@@ -19,8 +19,14 @@ Post-quantum cryptography in pure Dart: ML-KEM (FIPS 203) and ML-DSA
   appears.
 - **Runs where Dart runs.** The same tests pass on the Dart VM, compiled to
   JavaScript and compiled to WebAssembly.
-- **Checked against published vectors.** 720 NIST ACVP cases and 2863
+- **Checked against published vectors.** 855 NIST ACVP cases and 2863
   Project Wycheproof cases pass for the two lattice algorithms.
+- **Key files that OpenSSL reads.** Public and private keys in DER and PEM
+  as RFC 9935 and RFC 9881 define them, byte for byte the files OpenSSL
+  writes.
+- **HashML-DSA and external mu.** Sign a digest with any of the twelve
+  hash functions NIST tests, or hash the message apart from the private
+  key.
 - **JSON Web Tokens with ML-DSA.** Tokens, signatures and keys as RFC 9964
   defines them, checked against the examples of that RFC.
 - **One experimental hybrid.** SecP384r1MLKEM1024 from RFC 10024, which
@@ -74,7 +80,8 @@ asks for:
 | Purpose | Algorithm | Standard | API |
 | --- | --- | --- | --- |
 | Key establishment | ML-KEM-512, ML-KEM-768, ML-KEM-1024 | FIPS 203 | `MlKem` |
-| Digital signatures | ML-DSA-44, ML-DSA-65, ML-DSA-87 | FIPS 204 | `MlDsa` |
+| Digital signatures | ML-DSA-44, ML-DSA-65, ML-DSA-87, pure and pre-hash | FIPS 204 | `MlDsa`, `MlDsaPreHash` |
+| Key files, DER and PEM | SubjectPublicKeyInfo and PKCS #8 for all six sets | RFC 9935, RFC 9881 | methods of `MlKem` and `MlDsa` |
 | Signed tokens | JSON Web Tokens with ML-DSA | RFC 9964 | `MlDsaJwt` |
 | Hybrid key agreement, experimental | SecP384r1MLKEM1024 | RFC 10024 | `SecP384r1MlKem1024` |
 
@@ -159,8 +166,54 @@ the same signature for the same input.
 length, a malformed signature and a context that is too long all give
 `false`.
 
-This is pure ML-DSA, which signs the message itself. The pre-hash variant
-HashML-DSA and the external mu interface are not provided.
+This is pure ML-DSA, which signs the message itself. Two other ways to
+sign follow.
+
+### HashML-DSA
+
+HashML-DSA (FIPS 204, section 5.4) signs a digest of the message. Use it
+when the message is too large to pass in one piece, when it is hashed
+elsewhere, or when the verifier expects it.
+
+```dart
+const preHash = MlDsaPreHash.sha512;
+final digest = preHash.digest(message);
+
+final signature = dsa.signPreHashed(keyPair.privateKey, digest, preHash);
+final isValid = dsa.verifyPreHashed(
+  keyPair.publicKey,
+  digest,
+  preHash,
+  signature,
+);
+```
+
+`MlDsaPreHash` has the twelve functions of the NIST validation program:
+SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/224, SHA-512/256, SHA3-224,
+SHA3-256, SHA3-384, SHA3-512, SHAKE128 and SHAKE256. The digest can come
+from any implementation of the same function. The function is part of
+what is signed, so the verifier must use the same one. A HashML-DSA
+signature does not verify as pure ML-DSA, and the reverse. FIPS 204 asks
+for a function at least as strong as the parameter set, such as SHA-512
+for ML-DSA-87. The package does not enforce it.
+
+### External mu
+
+Pure ML-DSA first hashes the public key, the context and the message into
+64 bytes called mu, then signs mu. `computeMu` and `signMu` split the two
+steps, so the message can be hashed where it is and only mu goes to the
+holder of the private key, for example a hardware module.
+
+```dart
+final mu = dsa.computeMu(keyPair.publicKey, message, context: context);
+final signature = dsa.signMu(keyPair.privateKey, mu);
+
+// An ordinary ML-DSA signature.
+dsa.verify(keyPair.publicKey, message, signature, context: context);
+```
+
+`verifyMu` checks a signature against mu. mu is public and reveals nothing
+about the private key.
 
 ### JSON Web Tokens with ML-DSA
 
@@ -277,13 +330,50 @@ key agree with the public key those vectors determine. FIPS 204 does not
 define checks for an imported private key, so these are a precaution of
 this package.
 
+### Key files
+
+Keys are written and read in the formats of
+[RFC 9935](https://www.rfc-editor.org/info/rfc9935) (ML-KEM) and
+[RFC 9881](https://www.rfc-editor.org/info/rfc9881) (ML-DSA): a public key
+is a SubjectPublicKeyInfo and a private key a PKCS #8 OneAsymmetricKey, in
+DER or in PEM.
+
+```dart
+const kem = MlKem.mlKem768;
+final keyPair = kem.generateKeyPair();
+
+final privatePem = kem.privateKeyToPem(keyPair); // -----BEGIN PRIVATE KEY-----
+final publicPem = kem.publicKeyToPem(keyPair.encapsulationKey);
+
+final again = kem.privateKeyFromPem(privatePem);
+final encapsulationKey = kem.publicKeyFromPem(publicPem);
+```
+
+`MlDsa` has the same eight methods. A private key file holds only the seed
+when the pair has one, which is the form the RFCs recommend. The readers
+accept the three forms of a private key: the seed, the expanded key, and
+both. A seed is expanded, an expanded key gets the checks of the section
+above, and when the file holds both, they must describe the same key.
+
+`MlKem.parameterSetOfPem` and `MlDsa.parameterSetOfPem`, and their DER
+versions, tell which parameter set a file of either kind holds:
+
+```dart
+final kem = MlKem.parameterSetOfPem(pem);
+final keyPair = kem.privateKeyFromPem(pem);
+```
+
+The Base64 of a PEM file is computed without tables indexed by the key,
+for the reason given for JSON Web Keys under [Timing](#timing). Encrypted
+private keys are not supported.
+
 ### Errors
 
 | Type | When |
 | --- | --- |
-| `InvalidKeyException` | A key has the wrong length or fails a check of the standard. In the hybrid: a client share of the wrong length, or a P-384 point that is not on the curve. A JSON Web Key that is malformed or whose two parts do not belong together |
+| `InvalidKeyException` | A key has the wrong length or fails a check of the standard. In the hybrid: a client share of the wrong length, or a P-384 point that is not on the curve. A JSON Web Key that is malformed or whose two parts do not belong together. A key file that is malformed, names another algorithm or parameter set, or holds a seed and an expanded key that do not match |
 | `InvalidCiphertextException` | An ML-KEM ciphertext has the wrong length. In the hybrid: a server share of the wrong length |
-| `ArgumentError` | A seed has the wrong length, or a signing context is longer than 255 bytes. A key pair without a seed is written as a JSON Web Key |
+| `ArgumentError` | A seed has the wrong length, or a signing context is longer than 255 bytes. A digest or a mu of the wrong length is signed. A key pair without a seed is written as a JSON Web Key, or a key pair of another parameter set as a key file |
 
 Both exceptions extend the sealed class `PurePqException`.
 
@@ -319,12 +409,14 @@ JavaScript and compiled to WebAssembly. The last two run in Chrome.
 | --- | --- | --- | --- |
 | ML-KEM-512, ML-KEM-768, ML-KEM-1024 | 25 each | 55 each: 25 encapsulation, 10 decapsulation, 10 encapsulation key checks, 10 decapsulation key checks | 80 each |
 | ML-DSA-44, ML-DSA-65, ML-DSA-87 | 25 each | 135 each: 90 signing (45 deterministic, 45 hedged), 45 verification | 160 each |
+| HashML-DSA with ML-DSA-44, ML-DSA-65, ML-DSA-87 | | 45 each: 30 signing, 15 verification, over the twelve hash functions | 45 each |
 
-That is 720 cases. The hedged signing cases supply the random value, so
-the signature is compared byte for byte in those as well. The cases that
-sign through the external mu interface are run against the internal
-signing function. The HashML-DSA groups are left out because the package
-does not implement the pre-hash variant.
+That is 855 cases. The hedged signing cases supply the random value, so
+the signature is compared byte for byte in those as well. The public API
+draws that value itself, so the hedged cases run through the internal
+signing function and the deterministic ones through `sign`,
+`signPreHashed` and `signMu`. The cases of the external mu interface
+also run through `signMu` and `verifyMu`.
 
 ### Project Wycheproof
 
@@ -395,10 +487,21 @@ used OpenSSL 3.6.5.
 - Deterministic signatures of the same key and message are the same bytes
   on both sides.
 
-That is 24 tests, four for each parameter set. They need OpenSSL 3.5 or
+- OpenSSL writes a fresh private key in each of its three forms, and the
+  package reads it and writes the same public key file. OpenSSL reads the
+  private key files the package writes, with the seed and with the
+  expanded key, and derives the same public key file.
+
+That is 36 tests, six for each parameter set. They need OpenSSL 3.5 or
 later, the first release with these algorithms, and skip themselves
 without it. CI runs them on Linux with the OpenSSL of its runner and logs
 the version.
+
+The key files are also checked without OpenSSL. For a fixed seed of each
+parameter set, OpenSSL 3.6.5 wrote the public key file, the private key
+file in each of the three forms and the private key in PEM, and the
+SHA-256 of each file is in the tests. The files the package writes from
+the same seeds have the same digests: 30 files, byte for byte.
 
 ### JSON Web Tokens
 
@@ -419,7 +522,8 @@ the version.
 ### Other tests
 
 - Known answers for SHA-3, SHAKE, SHA-384 and SHA-512 from Python's
-  `hashlib`, at 25 input lengths each.
+  `hashlib`, at 25 input lengths each, and the examples of FIPS 180-4 and
+  FIPS 202 for the other hash functions of HashML-DSA.
 - The arithmetic of both algorithms compared with `%` and `~/`: every input
   of the ML-KEM reduction, values around every multiple of q for the ML-DSA
   reduction, and every residue for the ML-DSA rounding functions of both
@@ -439,9 +543,10 @@ the version.
   tested without the vectors. For the hybrid these digests come from this
   package and guard against change. They are not an independent answer.
 - Fuzzing of every function that decodes outside data: keys, ciphertexts
-  and signatures of each parameter set, P-384 points and the two shares of
-  the hybrid. About 9,400 damaged inputs per run, from a generator of
-  fixed seed. A function may return a value or throw its documented
+  and signatures of each parameter set, P-384 points, the two shares of
+  the hybrid, and key files in DER and PEM. About 12,500 damaged inputs per
+  run, from a generator of fixed seed. A key file the reader accepts must
+  be written back unchanged, so no other encoding of a key gets through. A function may return a value or throw its documented
   exception, and where the test can decide by itself whether an input is
   well formed, the two verdicts must agree.
 - A snapshot of the public API,
@@ -450,10 +555,9 @@ the version.
   the source and the snapshot disagree, so the API cannot change by
   accident.
 
-The suite has 558 tests on the Dart VM and 512 on each web target. Of the
-46 that run on the VM only, 22 read the source tree and 24 call OpenSSL.
-Line coverage of
-`lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
+The suite has 810 tests on the Dart VM and 752 on each web target. Of the
+58 that run on the VM only, 22 read the source tree and 36 call OpenSSL.
+Line coverage of `lib/` is 99.9% on the VM, and CI fails below 99%. The one line the VM
 does not reach is the JavaScript branch of the P-384 multiplication, which
 the JavaScript run executes.
 
@@ -463,7 +567,7 @@ dart test -p chrome                # JavaScript
 dart test -p chrome -c dart2wasm   # WebAssembly
 ```
 
-The vector files are about 31 MB. They live in the repository and are left
+The vector files are about 32 MB. They live in the repository and are left
 out of the published package. The tests that need them skip themselves when
 the files are missing.
 [`test/vectors/README.md`](test/vectors/README.md) lists where each file
@@ -485,9 +589,9 @@ comes from, the commit it was taken at and its SHA-256 digest.
   [Security notes](#security-notes).
 - **ML-DSA signing time.** The rejection loop of FIPS 204 runs a different
   number of times for each signature by design, so signing time varies.
-- **HashML-DSA and external mu.** Only pure ML-DSA is provided.
-- **Key files.** No PEM, DER, PKCS #8 or SubjectPublicKeyInfo. Keys are the
-  raw bytes of the standards, or JSON Web Keys for ML-DSA.
+- **Encrypted private keys and certificates.** The key files are the plain
+  ones of RFC 9935 and RFC 9881. Encrypted PKCS #8, X.509 certificates and
+  the identifiers RFC 9881 gives to HashML-DSA keys are not read.
 - **Tokens from another implementation.** The JSON Web Token layer was
   checked against the three examples of RFC 9964. No token was exchanged
   with another library or with an identity provider.
@@ -512,7 +616,7 @@ one run of three. Neither is a guarantee. The
 [risk register](doc/SECURITY_REVIEW.md) lists the known weaknesses with
 their status.
 
-![Summary card. Checked: 720 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 24 operations, decoders fuzzed with 9,400 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, two open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
+![Summary card. Checked: 855 NIST ACVP cases, 2,863 Wycheproof cases, 99.9% line coverage, 0 runtime dependencies, all six parameter sets, the same tests on the Dart VM, JavaScript and WebAssembly, agreement with OpenSSL 3.6 on every parameter set, on key files and on the hybrid, ECDH on P-384 against Wycheproof and RFC 5903, timing measured on 26 operations, decoders fuzzed with 12,500 inputs, no division on secrets. Not yet: independent review, FIPS 140-3 validation, a TLS handshake with the hybrid, three open timing findings, timing in JavaScript and WebAssembly, phones, other browsers and a second maintainer.](https://raw.githubusercontent.com/EduardoYamauchi/purepq/main/doc/images/evidence-dark.png)
 
 ### Timing
 
@@ -559,12 +663,30 @@ codec of private JSON Web Keys, reached the threshold. The largest value
 was 3.05, on the comparison of byte strings. The ML-KEM reduction stayed at
 1.26 or below.
 
+For 1.3.0 it ran six times on 2026-12-11, with other programs open and a
+load average between 1.5 and 4. The two new cases, the Base64 of a PEM
+key file, stayed at 2.70 or below, and the other secret-dependent cases at
+3.41 or below, with two exceptions, both in code that 1.3.0 does not
+change:
+
+- The ML-KEM reduction was flagged in two runs of six, at -12.72 and
+  -11.64, each with a difference of 0.042%. This is the open finding above.
+- The P-384 shared secret with the private key 1 gave a negative t in all
+  six runs, from -2.81 to -4.64, and crossed the threshold once. The three
+  runs for 1.2.0 were negative too. Nine values of one sign point to a
+  small real difference, 0.2% to 0.4% here, with the key 1 faster. The
+  cause is not identified. This is a new open finding. The
+  [risk register](doc/SECURITY_REVIEW.md#six-runs-for-130-2026-12-11) has
+  the numbers.
+
 CI runs the same check on shared x64 runners. In the eight runs after the
 change to masks listed in the changelog, the ML-KEM reduction was not
 flagged. The P-384 field multiplication was flagged twice, once at a t of
 38.12 with a difference of 0.5% and once at 6.58 with 0.003%. Fifteen
 repeated measurements of each case on two processor models were not
-flagged. No cause is identified, and both findings are open. The
+flagged. No cause is identified, and both findings are open. The CI run
+for the 1.2.0 tag flagged the P-384 field multiplication once more, at
+-26.25 with a difference of 0.043%, on an AMD EPYC 7763. The
 [risk register](doc/SECURITY_REVIEW.md#measurements-on-ci-runners) has
 the numbers.
 
@@ -578,12 +700,13 @@ the M2.
 | Decapsulation, each ML-KEM set | valid against tampered ciphertext | no difference found |
 | Decryption with the secret key, each ML-KEM set | one fixed key against random keys | no difference found |
 | Encryption of a secret message, each ML-KEM set | one fixed message and randomness against random ones | no difference found |
-| ML-KEM reduction | zero against random | flagged in one run of three, open |
+| ML-KEM reduction | zero against random | flagged in one run of three, and in two of six for 1.3.0, open |
 | ML-KEM NTT | small against uniform coefficients | no difference found |
 | ML-DSA reduction and NTT | zero or small against random | no difference found |
 | ML-DSA rounding, each ML-DSA set | zero against random residues | no difference found |
 | P-384 field arithmetic | zero against random elements | no difference found on the M2. The multiplication was flagged in two of eight CI runs, open |
-| P-384 ECDH shared secret | one fixed key against random keys, and the key 1 against random keys | no difference found |
+| P-384 ECDH shared secret | one fixed key against random keys | no difference found |
+| P-384 ECDH shared secret, sparse key | the key 1 against random keys | not flagged in the table. Since 1.2.0 the key 1 is faster in every run, flagged once in nine, open |
 | P-384 private key range check | first byte against last byte different from n | no difference found |
 | Comparison of byte strings | first byte wrong against last byte wrong | no difference found |
 | Control: comparison with early exit | same classes | flagged, as it must be |
@@ -754,8 +877,9 @@ These decisions hold from 1.0.0 on:
   constant.
 - A key pair keeps its seed when it was made from one.
 - Signing is hedged unless the caller asks for `deterministic: true`.
-- There are no key files. A format is an addition at the edge and does
-  not change these classes. `MlDsaJwk` is such an addition.
+- Key formats are additions at the edge and do not change the raw
+  encodings above. `MlDsaJwk` (1.1.0) and the key files of RFC 9935 and
+  RFC 9881 (1.3.0) are such additions.
 - `PurePqException` is `sealed`, so callers can switch over every
   exception. A new exception type would be a breaking change.
 

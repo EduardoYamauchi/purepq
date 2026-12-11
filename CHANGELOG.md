@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.3.0
+
+New, all additions to the public API:
+
+- Key files of RFC 9935 (ML-KEM) and RFC 9881 (ML-DSA). `MlKem` and `MlDsa`
+  write and read public keys as SubjectPublicKeyInfo and private keys as
+  PKCS #8, in DER and in PEM: `publicKeyToDer`, `publicKeyToPem`,
+  `publicKeyFromDer`, `publicKeyFromPem`, `privateKeyToDer`,
+  `privateKeyToPem`, `privateKeyFromDer` and `privateKeyFromPem`. A private
+  key is written as its seed when the pair has one and read in all three
+  forms of the RFCs. `parameterSetOfDer` and `parameterSetOfPem` tell which
+  parameter set a file holds. The files match those of OpenSSL 3.6.5 byte
+  for byte for every parameter set.
+- HashML-DSA (FIPS 204, algorithms 4 and 5): `MlDsa.signPreHashed`,
+  `MlDsa.verifyPreHashed` and the enum `MlDsaPreHash` with the twelve hash
+  functions of the NIST validation program.
+- External mu: `MlDsa.computeMu`, `MlDsa.signMu`, `MlDsa.verifyMu` and
+  `MlDsa.muLength`.
+
+Tests:
+
+- The NIST ACVP HashML-DSA groups, 135 cases, from the same commit as the
+  other vectors. The external mu cases now also run through the public API.
+- Key files against OpenSSL: 30 file digests on every platform and 12 live
+  exchanges on the VM. The fuzzer feeds damaged key files in DER and PEM.
+- The timing check has two more cases: the Base64 of a PEM file, encoding
+  and decoding a seed.
+
+Security:
+
+- Risk R-15 covers the key file reader. The reader and its Base64 come
+  from the package `cnsa` 1.4.0.
+- Six runs of the timing check on the Apple M2 Max. The ML-KEM reduction,
+  an open finding, was flagged in two. The P-384 shared secret with the
+  private key 1 was faster in every run since 1.2.0 and crossed the
+  threshold once. It is a new open finding, in code this version does not
+  change. See the risk register.
+
+Documentation:
+
+- One benchmark run of 1.3.0 matched the 1.2.0 numbers within 2%, except
+  signing, whose time varies by design and was no slower, so the speed
+  tables are those of 1.2.0.
+
 ## 1.2.0
 
 No change to the public API.

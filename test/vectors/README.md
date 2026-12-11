@@ -28,12 +28,15 @@ Cryptographic Validation Protocol.
 | `ml_dsa_keygen.json` | ML-DSA-keyGen-FIPS204 | 25 | `5888c2c5b1cb272195d9f27674f75995aac1cfb1f69f835552e9edeee5c5d997` |
 | `ml_dsa_siggen.json` | ML-DSA-sigGen-FIPS204 | 90 | `4a26e4579bdc11dc889452c135fe6b4ecf1c2a658eadfcdfb9d4717b76d8e47c` |
 | `ml_dsa_sigver.json` | ML-DSA-sigVer-FIPS204 | 45 | `666038f2d77dfd9cedecee106b86fa299a35cd3b762d569be79881cba3720e7d` |
+| `ml_dsa_prehash_siggen.json` | ML-DSA-sigGen-FIPS204, HashML-DSA groups | 30 | `b946792b89077d2ae0946d4e39b83d74eedecb91ac7e893c13915b3dc4121cf0` |
+| `ml_dsa_prehash_sigver.json` | ML-DSA-sigVer-FIPS204, HashML-DSA groups | 15 | `09a99878edee7d40a4dd74e5045caa8211ac5199f30dc2453f615e47840698b3` |
 
 Every file holds the cases of all three parameter sets of its algorithm.
-The subset keeps every test group except the HashML-DSA groups (`preHash`
-set to `preHash`), which are dropped because this package only implements
-pure ML-DSA. Within each case only the fields the tests read are kept. No
-value was edited. Because the files are rewritten, their digests differ
+The subset keeps every test group. The HashML-DSA groups (`preHash` set to
+`preHash`) of the two signature suites were added on 2026-12-11 in files
+of their own, taken from the same commit and the same original files,
+whose digests below were checked before the extraction. Within each case
+only the fields the tests read are kept. No value was edited. Because the files are rewritten, their digests differ
 from those of the original files. The digests of the originals at the
 commit above are:
 

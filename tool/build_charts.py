@@ -45,7 +45,7 @@ MACHINE = "Apple M2 Max · macOS 27.2.1 · Dart 3.12.0, compiled ahead of time �
 RUNNERS = "GitHub Actions shared x64 runners · Dart 3.14.2, compiled ahead of time · 2026-12-04"
 
 # The code the numbers were measured on. A release sets this to its version.
-VERSION = "purepq 1.2.0"
+VERSION = "purepq 1.3.0"
 SOURCE = "github.com/EduardoYamauchi/purepq"
 
 
@@ -413,7 +413,7 @@ def timing():
 # 4. Evidence card.
 
 TILES = [
-    ("720", "NIST ACVP cases pass"),
+    ("855", "NIST ACVP cases pass"),
     ("2,863", "Wycheproof cases pass"),
     ("99.9%", "line coverage, CI fails below 99%"),
     ("0", "runtime dependencies"),
@@ -422,10 +422,10 @@ TILES = [
 CHECKED = [
     "ML-KEM and ML-DSA in all six parameter sets, one code path each",
     "Same tests on the Dart VM, JavaScript and WebAssembly",
-    "OpenSSL 3.6 agrees on every parameter set and on the hybrid",
+    "OpenSSL 3.6 agrees on every parameter set, key files and the hybrid",
     "ECDH on P-384: 1,580 Wycheproof runs and the RFC 5903 answer",
-    "Timing measured on 24 secret-dependent operations",
-    "Decoders fuzzed with 9,400 damaged inputs on every commit",
+    "Timing measured on 26 secret-dependent operations",
+    "Decoders fuzzed with 12,500 damaged inputs on every commit",
     "No division on secrets and no BigInt, enforced by tests",
 ]
 
@@ -433,7 +433,7 @@ NOT_YET = [
     "Independent review",
     "FIPS 140-3 validation",
     "A TLS handshake with the hybrid",
-    "Two timing findings are open",
+    "Three timing findings are open",
     "Timing in JavaScript and WebAssembly",
     "Phones, other browsers, a second maintainer",
 ]

@@ -5,7 +5,7 @@ independent audit. Its purpose is to say plainly what was checked, what is
 known to be weak and what is open, so that a reviewer can start from the
 real picture.
 
-Last updated: 2026-12-11, for version 1.2.0.
+Last updated: 2026-12-11, for version 1.3.0.
 
 Version 1.0.0 promises a stable API and nothing else. It was released
 with every risk below in the state the table shows.
@@ -18,15 +18,16 @@ risk changed. Version 1.1.1 changes the documentation only.
 | Area | Check | Result |
 | --- | --- | --- |
 | ML-KEM correctness | 80 NIST ACVP cases and 570, 575 and 580 Wycheproof cases for ML-KEM-512, ML-KEM-768 and ML-KEM-1024: key generation, encapsulation, decapsulation, key checks, malformed inputs | All pass |
-| ML-DSA correctness | 160 NIST ACVP cases and 339, 393 and 406 Wycheproof cases for ML-DSA-44, ML-DSA-65 and ML-DSA-87: key generation, hedged and deterministic signing, verification, malformed inputs | All pass |
+| ML-DSA correctness | 160 NIST ACVP cases and 339, 393 and 406 Wycheproof cases for ML-DSA-44, ML-DSA-65 and ML-DSA-87: key generation, hedged and deterministic signing, verification, malformed inputs. 45 more NIST ACVP cases for HashML-DSA in each parameter set, over twelve hash functions. The cases of the external mu interface through `signMu` and `verifyMu` | All pass |
 | ECDH on P-384 correctness | Wycheproof: 790 cases with the key as an encoded point, and the 790 of 1047 SubjectPublicKeyInfo cases whose key is a plain uncompressed point. The RFC 5903 test vector. Field arithmetic and group law compared with textbook arithmetic on `BigInt`, including equal points, opposite points and the point at infinity | All pass. 257 SubjectPublicKeyInfo cases with other encodings are not run |
 | Hybrid SecP384r1MLKEM1024 | Six exchanges with OpenSSL 3.6.5, three in each role, in which OpenSSL computed the shared secret. Sizes and order of the parts against RFC 10024 sections 4.1 to 4.3, each part against the ECDH and ML-KEM code, validation of both shares | All pass. See R-12 |
-| Exchange with OpenSSL | 24 tests against the `openssl` command line tool, run with OpenSSL 3.6.5: the key pair from a seed, encapsulation and decapsulation in both directions, the secret of a damaged ciphertext, signatures in both directions with and without a context, and deterministic signatures byte for byte, for every parameter set of ML-KEM and ML-DSA | All pass. The tests skip themselves without OpenSSL 3.5 or later |
-| SHA-3, SHAKE, SHA-384 and SHA-512 correctness | 25 input lengths each against Python's `hashlib`, and the vectors above, which exercise SHA-3 and SHAKE throughout | All pass |
+| Exchange with OpenSSL | 36 tests against the `openssl` command line tool, run with OpenSSL 3.6.5: the key pair from a seed, encapsulation and decapsulation in both directions, the secret of a damaged ciphertext, signatures in both directions with and without a context, deterministic signatures byte for byte, and key files in PEM in both directions, for every parameter set of ML-KEM and ML-DSA | All pass. The tests skip themselves without OpenSSL 3.5 or later |
+| Key files | For a fixed seed of each parameter set, the SHA-256 of the five files OpenSSL 3.6.5 wrote: the public key, the private key with the seed, with the expanded key and with both, and the private key in PEM. Round trips in the three forms, and rejection of a wrong algorithm, a wrong parameter set, parameters in the identifier, unused bits, trailing data, a wrong version, wrong lengths, a seed and an expanded key that disagree, and PEM text with another label | All 30 digests match. All rejected. See R-15 |
+| SHA-3, SHAKE, SHA-384 and SHA-512 correctness | 25 input lengths each against Python's `hashlib`, and the vectors above, which exercise SHA-3 and SHAKE throughout. SHA-224, SHA-512/224, SHA-512/256, SHA3-224 and SHA3-384, added for HashML-DSA, against the examples of FIPS 180-4 and FIPS 202 and the HashML-DSA vectors | All pass |
 | Platform equivalence | The same tests and vectors on the Dart VM, JavaScript and WebAssembly | All pass |
 | Input validation | Wrong lengths, unreduced ML-KEM coefficients, corrupted decapsulation keys, out-of-range ML-DSA secrets, non-canonical hint encodings, inconsistent private keys | Rejected |
 | Tampering | Sampled changes to ML-DSA signatures and ML-KEM ciphertexts | Rejected or implicitly rejected |
-| Fuzzing | About 9,400 damaged inputs per run on the Dart VM, JavaScript and WebAssembly, and one run of 469,500 on the VM: keys, ciphertexts and signatures of every parameter set, P-384 points and both shares of the hybrid | No defect found. See [Fuzzing](#fuzzing) |
+| Fuzzing | About 12,500 damaged inputs per run on the Dart VM, JavaScript and WebAssembly: keys, ciphertexts and signatures of every parameter set, P-384 points, both shares of the hybrid, and key files in DER and PEM. One run of 469,500 on the VM before the key files existed | No defect found. See [Fuzzing](#fuzzing) |
 | Division-free arithmetic | Compared with `%` and `~/` on every input of the ML-KEM reduction, around every multiple of q for the ML-DSA reduction, and on every residue for the ML-DSA rounding functions with both values of gamma2. A test scans the lattice code and the elliptic curve code for both operators, and another scans `lib/` for `BigInt` | All pass |
 | Timing | A statistical test in the style of dudect on 22 secret-dependent operations, three runs, ahead-of-time build, Apple M2 Max | 21 not flagged in any run. The ML-KEM reduction was flagged in one run of three. See [Timing measurement](#timing-measurement) After the change to masks, nine runs on shared x64 runners of CI: the ML-KEM reduction was not flagged, and the P-384 field multiplication was flagged in two. See [Measurements on CI runners](#measurements-on-ci-runners) |
 | Supply chain | A test parses `pubspec.yaml` and the sources and fails on a runtime dependency, a native interface, a build hook or generated code | Passes |
@@ -53,11 +54,14 @@ can show to be wrong.
 | ML-DSA private key | `sign` | Right length and every secret coefficient in range, decided by code in the test |
 | P-384 public key | the validity check and the shared secret | The point is on the curve, decided with `BigInt` arithmetic in the test |
 | Client and server share of the hybrid | `respond`, `finish` | Right length, a point on the curve, and for the client share a reduced encapsulation key |
+| Public key file, ML-KEM-512 and ML-DSA-44 | `publicKeyFromDer` | The header unchanged, the right length and, for ML-KEM, a reduced key, decided by code in the test |
+| Private key file with the seed, with the expanded key | `privateKeyFromDer` | Written back by `privateKeyToDer`, it gives the same bytes, so only the DER encoding of a key passes |
+| Private key in PEM, and a file of either kind | `privateKeyFromPem`, `parameterSetOfPem`, `parameterSetOfDer` | A value or the documented exception |
 
-The default run feeds about 9,400 inputs and takes one second on the Dart
-VM. It runs in CI on the VM, in JavaScript and in WebAssembly. A run with
+The default run feeds about 12,500 inputs and takes a few seconds on the
+Dart VM. It runs in CI on the VM, in JavaScript and in WebAssembly. A run with
 `-Dpurepq.fuzzScale=50` fed 469,500 inputs on the Dart VM on 2026-12-04 and
-found no defect.
+found no defect. That run came before the key file readers of 1.3.0.
 
 What this does not show:
 
@@ -76,7 +80,7 @@ it applies.
 | ID | Risk | Severity | Status |
 | --- | --- | --- | --- |
 | R-01 | Division by q on secret values | High | Avoided in the source, tested. One timing finding open |
-| R-02 | No constant-time guarantee from the Dart runtime | Medium | Accepted, measured on one machine and on CI runners, two findings open |
+| R-02 | No constant-time guarantee from the Dart runtime | Medium | Accepted, measured on one machine and on CI runners, three findings open |
 | R-03 | A parameter set takes a wrong constant | High | Mitigated by tests |
 | R-04 | Key material cannot be erased from memory | Medium | Accepted, documented |
 | R-05 | No independent review | High | Open |
@@ -87,8 +91,9 @@ it applies.
 | R-10 | No comparison with another implementation | Medium | Mitigated by tests against OpenSSL |
 | R-11 | Tested on one machine and one browser | Low | Open |
 | R-12 | The hybrid has no published known answer and is not a protocol | Medium | Known answers from OpenSSL. No TLS handshake. API marked experimental |
-| R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed, one timing finding open |
+| R-13 | Elliptic curve arithmetic written for this package | High | Mitigated by tests, not reviewed, two timing findings open |
 | R-14 | The JSON Web Token layer has met no other implementation | Medium | Checked against the RFC 9964 examples only |
+| R-15 | The key file reader parses outside data | Medium | Mitigated by tests, fuzzing and files of OpenSSL, not reviewed |
 
 ### R-01 Division by q on secret values
 
@@ -137,7 +142,10 @@ this risk for the one configuration that was measured. It does not remove
 it. One case was flagged in one run and is open. A second case, the
 P-384 field multiplication, was flagged in two runs of CI after that
 table was made. It is open too. See
-[Measurements on CI runners](#measurements-on-ci-runners).
+[Measurements on CI runners](#measurements-on-ci-runners). A third, the
+P-384 shared secret with the private key 1, gave a negative t in every
+run on the Apple M2 Max since 1.2.0 and is open as well. See
+[Six runs for 1.3.0](#six-runs-for-130-2026-12-11).
 
 After 0.1.0-dev.1 the code stopped multiplying a bit that depends on a
 secret by the value the bit selects. The bit becomes a mask of all ones or
@@ -386,6 +394,59 @@ P-384 private key range check. The ML-KEM reduction gave 1.26, 0.20 and
 0.96, and the P-384 multiplication 1.06, 1.23 and 0.11. The control was
 flagged in every run, between 1,494 and 3,198. Both findings stay open.
 
+The timing job of the CI run for the 1.2.0 tag (run 48713487184, AMD EPYC
+7763) flagged the P-384 field multiplication in its main case, at -26.25
+with a difference of -0.043%. The other secret-dependent cases stayed at
+2.74 or below. That is the fourth single flag of this case on x64, and the
+third on an AMD processor. The finding stays open. Version 1.2.0 was
+tagged with it, since its code was that of 1.1.2.
+
+#### Six runs for 1.3.0, 2026-12-11
+
+Version 1.3.0 adds key files, HashML-DSA and external mu. It does not
+change the lattice arithmetic, the elliptic curve code or the comparison
+of byte strings.
+Six runs of the whole check on the Apple M2 Max, ahead-of-time build with
+Dart 3.12, with other programs open. The load average was about 3 when the
+first run started, right after the benchmark, and 1.5 at the end.
+
+| Case | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ML-KEM reduction | **-12.72** | 3.91 | -1.29 | 0.38 | -1.27 | **-11.64** |
+| P-384 field multiplication | 0.57 | 0.85 | 0.75 | 0.27 | 0.49 | 1.42 |
+| P-384 ECDH shared secret, sparse key | **-4.64** | -4.18 | -2.81 | -4.13 | -3.14 | -3.88 |
+| Base64 of a PEM key file, encoding | 0.86 | 1.26 | 0.80 | 1.28 | 0.34 | 0.13 |
+| Base64 of a PEM key file, decoding | 0.78 | 0.91 | 2.70 | 1.31 | 0.47 | 1.42 |
+
+The other 21 secret-dependent cases stayed at 3.41 or below, the largest
+in the high and low bits of ML-DSA-65. The control was flagged in every
+run, between 2,422 and 4,828.
+
+- The two flags of the ML-KEM reduction measured a difference of 0.042%
+  each, with the all-zero class faster. It is the open finding of
+  [The flagged case](#the-flagged-case), whose flags on this machine come
+  now and then.
+- The sparse key case is new. It runs the shared secret with the private
+  key 1 against random private keys. All six values are negative, and so
+  were the three for 1.2.0 (-1.65, -0.94 and -0.26). The difference was
+  between -0.19% and -0.37% in the six runs, so the key 1 was faster. Nine
+  values of one sign are unlikely to be noise alone. We believe there is a
+  small systematic difference in this case. Its cause is not identified.
+  The scalar multiplication is a Montgomery ladder, so with the key 1 one
+  of its two working points is the point at infinity, with Z = 0, until
+  the last bit. Whether the field arithmetic takes less time on such
+  values, which would also explain the flags of the field multiplication
+  on all-zero elements, is a hypothesis that has not been tested. The
+  case with one fixed random key against random keys was not flagged and
+  stayed at 1.55 or below.
+- No run on CI has flagged the sparse key case.
+
+This is an open finding. A private key of 1 is not a key that a correct
+key generation produces, but the measurement says that some scalars give
+a different time, and a key with structure an attacker can see might do
+the same. Treat the P-384 shared secret as not shown to be free of
+timing variation until the cause is known.
+
 What this does not show:
 
 - The table is one processor, one operating system and one compiler, on a
@@ -480,9 +541,16 @@ OpenSSL 3.6.5 on macOS.
 CI runs the same tests on Linux on x64 with the OpenSSL of its runner and
 logs the version. On 2026-12-04 all 24 ran there and passed.
 
-What remains: one other implementation. The tests skip themselves where
-the installed OpenSSL is older than 3.5, so a machine without it does not
-repeat the comparison.
+Since 1.3.0 the comparison covers key files. Twelve more live tests
+exchange PEM files with OpenSSL in both directions, and the digests of 30
+files that OpenSSL 3.6.5 wrote from fixed seeds are in
+`test/support/openssl_key_files.dart`, so every platform and every CI run
+compares the encoding without OpenSSL. `tool/generate_key_file_vectors.py`
+writes that file again.
+
+What remains: one other implementation. The live tests skip themselves
+where the installed OpenSSL is older than 3.5, so a machine without it
+does not repeat that part of the comparison.
 
 ### R-11 Tested on one machine and one browser
 
@@ -589,6 +657,35 @@ its 22. The x64 runners of CI measure them on every push. Turning a JSON Web Key
 map that `MlDsaJwk.fromJson` takes, is left to the caller, and
 `dart:convert` does that with no promise about timing. The claims check covers `exp`, `nbf`, `iss` and `aud`. It does not
 look at `typ` or `jti`, and it keeps no record of tokens it has seen.
+
+### R-15 The key file reader parses outside data
+
+Version 1.3.0 reads the key files of RFC 9935 and RFC 9881. A key file can
+come from anywhere, so the reader is a parser of outside data. It is
+small: a DER reader that accepts definite lengths of at most two bytes in
+their shortest form only, three structures of fixed shape, and a strict
+PEM reader for one block. The code is that of the package `cnsa` 1.4.0,
+where it reads ML-KEM-1024 and ML-DSA-87 keys, extended to the six
+parameter sets.
+
+The checks: the files written from fixed seeds match those of OpenSSL
+byte for byte, OpenSSL reads the files of the package and the package
+reads the three forms OpenSSL writes, malformed files of fourteen kinds are
+rejected, and the fuzzer requires that every accepted private key file is
+written back unchanged. A private key read from a file goes through the
+same checks as one passed in as bytes. When the file holds the seed and
+the expanded key, the two are compared without stopping at the first
+difference.
+
+The Base64 of a PEM file carries the key. It is computed with arithmetic,
+not with the table of `dart:convert`, in the forms the timing check of
+`cnsa` did not flag on AMD runners. Two cases of the timing check measure
+the encoding and the decoding of a seed, all-zero against random seeds.
+
+What remains: nobody else has reviewed the reader, and the readers of
+other implementations may accept files this one refuses. Encrypted PKCS #8
+files, certificates and the HashML-DSA key identifiers of RFC 9881 are not
+read.
 
 ## Reporting
 
