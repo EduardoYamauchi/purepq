@@ -28,6 +28,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:purepq/purepq.dart';
+import 'package:purepq/src/internal/base64.dart';
 import 'package:purepq/src/internal/base64url.dart';
 import 'package:purepq/src/internal/bytes.dart';
 import 'package:purepq/src/mldsa/field.dart';
@@ -635,6 +636,53 @@ List<TimingCase> buildCases() {
           run: () {
             for (var round = 0; round < 16; round++) {
               sink ^= base64UrlDecode(text)![20];
+            }
+          },
+        ),
+      );
+  }
+
+  // The seed of an ML-KEM private key file in the Base64 of PEM. Each class
+  // draws from 32 seeds of its own, and every measurement handles one seed
+  // 16 times.
+  {
+    final zeroSeeds = [for (var i = 0; i < 32; i++) Uint8List(64)];
+    final randomSeeds = [for (var i = 0; i < 32; i++) randomBytes(64)];
+    final zeroTexts = [for (final seed in zeroSeeds) base64Encode(seed)];
+    final randomTexts = [for (final seed in randomSeeds) base64Encode(seed)];
+    var seed = zeroSeeds.first;
+    var text = zeroTexts.first;
+    cases
+      ..add(
+        TimingCase(
+          'Private key file, Base64 encoding of PEM',
+          classA: 'all-zero seed',
+          classB: 'random seeds',
+          samples: 20000,
+          prepare: (inputClass) {
+            final index = random.nextInt(32);
+            seed = (inputClass == 0 ? zeroSeeds : randomSeeds)[index];
+          },
+          run: () {
+            for (var round = 0; round < 16; round++) {
+              sink ^= base64Encode(seed).codeUnitAt(40);
+            }
+          },
+        ),
+      )
+      ..add(
+        TimingCase(
+          'Private key file, Base64 decoding of PEM',
+          classA: 'all-zero seed',
+          classB: 'random seeds',
+          samples: 20000,
+          prepare: (inputClass) {
+            final index = random.nextInt(32);
+            text = (inputClass == 0 ? zeroTexts : randomTexts)[index];
+          },
+          run: () {
+            for (var round = 0; round < 16; round++) {
+              sink ^= base64Decode(text)[40];
             }
           },
         ),

@@ -2,9 +2,9 @@
 //
 // The ACVP-Server repository publishes vectors for ML-KEM and ML-DSA. This
 // tool keeps every parameter set and every test group of pure ML-DSA and
-// ML-KEM. The pre-hash variant HashML-DSA is left out because the package
-// does not implement it. Within each case only the fields the tests read are
-// kept, and no value is edited.
+// ML-KEM. The groups of the pre-hash variant HashML-DSA go to files of their
+// own. Within each case only the fields the tests read are kept, and no value
+// is edited.
 //
 // Usage:
 //
@@ -98,9 +98,45 @@ void main(List<String> arguments) {
     ],
     keepGroup: _isPureMlDsa,
   );
+  _extract(
+    inputDirectory: inputDirectory,
+    commit: commit,
+    suite: 'ML-DSA-sigGen-FIPS204',
+    output: 'ml_dsa_prehash_siggen.json',
+    groupFields: const ['deterministic'],
+    testFields: const [
+      'tcId',
+      'sk',
+      'message',
+      'context',
+      'hashAlg',
+      'rnd',
+      'signature',
+    ],
+    keepGroup: _isHashMlDsa,
+  );
+  _extract(
+    inputDirectory: inputDirectory,
+    commit: commit,
+    suite: 'ML-DSA-sigVer-FIPS204',
+    output: 'ml_dsa_prehash_sigver.json',
+    testFields: const [
+      'tcId',
+      'pk',
+      'message',
+      'context',
+      'hashAlg',
+      'signature',
+      'testPassed',
+      'reason',
+    ],
+    keepGroup: _isHashMlDsa,
+  );
 }
 
 bool _isPureMlDsa(Map<String, Object?> group) => group['preHash'] != 'preHash';
+
+bool _isHashMlDsa(Map<String, Object?> group) => !_isPureMlDsa(group);
 
 void _extract({
   required String inputDirectory,

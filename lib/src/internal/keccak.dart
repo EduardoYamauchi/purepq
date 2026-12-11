@@ -177,8 +177,14 @@ final class KeccakSponge {
   }
 }
 
+/// SHA3-224 of the concatenation of [parts].
+Uint8List sha3Hash224(List<List<int>> parts) => _sha3(28, parts);
+
 /// SHA3-256 of the concatenation of [parts].
 Uint8List sha3Hash256(List<List<int>> parts) => _sha3(32, parts);
+
+/// SHA3-384 of the concatenation of [parts].
+Uint8List sha3Hash384(List<List<int>> parts) => _sha3(48, parts);
 
 /// SHA3-512 of the concatenation of [parts].
 Uint8List sha3Hash512(List<List<int>> parts) => _sha3(64, parts);

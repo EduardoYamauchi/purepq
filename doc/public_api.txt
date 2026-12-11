@@ -12,6 +12,7 @@ final class InvalidKeyException extends PurePqException
   const InvalidKeyException(super.message)
 
 final class MlDsa
+  Uint8List computeMu(Uint8List publicKey, Uint8List message, {Uint8List? context})
   MlDsaKeyPair generateKeyPair()
   MlDsaKeyPair keyPairFromPrivateKey(Uint8List privateKey)
   MlDsaKeyPair keyPairFromSeed(Uint8List seed)
@@ -19,15 +20,30 @@ final class MlDsa
   static const MlDsa mlDsa44 = MlDsa._(DsaParameters.mlDsa44)
   static const MlDsa mlDsa65 = MlDsa._(DsaParameters.mlDsa65)
   static const MlDsa mlDsa87 = MlDsa._(DsaParameters.mlDsa87)
+  static const int muLength = 64
   String get name
+  static MlDsa parameterSetOfDer(Uint8List der)
+  static MlDsa parameterSetOfPem(String pem)
+  MlDsaKeyPair privateKeyFromDer(Uint8List der)
+  MlDsaKeyPair privateKeyFromPem(String pem)
   int get privateKeyLength
+  Uint8List privateKeyToDer(MlDsaKeyPair keyPair)
+  String privateKeyToPem(MlDsaKeyPair keyPair)
+  Uint8List publicKeyFromDer(Uint8List der)
+  Uint8List publicKeyFromPem(String pem)
   int get publicKeyLength
+  Uint8List publicKeyToDer(Uint8List publicKey)
+  String publicKeyToPem(Uint8List publicKey)
   static const int seedLength = dsaSeedLength
   Uint8List sign(Uint8List privateKey, Uint8List message, {Uint8List? context, bool deterministic = false})
+  Uint8List signMu(Uint8List privateKey, Uint8List mu, {bool deterministic = false})
+  Uint8List signPreHashed(Uint8List privateKey, Uint8List digest, MlDsaPreHash preHash, {Uint8List? context, bool deterministic = false})
   int get signatureLength
   String toString()
   static const List<MlDsa> values = [mlDsa44, mlDsa65, mlDsa87]
   bool verify(Uint8List publicKey, Uint8List message, Uint8List signature, {Uint8List? context})
+  bool verifyMu(Uint8List publicKey, Uint8List mu, Uint8List signature)
+  bool verifyPreHashed(Uint8List publicKey, Uint8List digest, MlDsaPreHash preHash, Uint8List signature, {Uint8List? context})
 
 final class MlDsaJwk
   factory MlDsaJwk.fromJson(Map<String, Object?> json)
@@ -70,6 +86,25 @@ final class MlDsaKeyPair
   final Uint8List publicKey
   final Uint8List? seed
 
+enum MlDsaPreHash
+  const MlDsaPreHash(this.algorithmName, this._identifierLeaf, this.digestLength)
+  final String algorithmName
+  Uint8List digest(Uint8List message)
+  final int digestLength
+  sha224
+  sha256
+  sha3224
+  sha3256
+  sha3384
+  sha3512
+  sha384
+  sha512
+  sha512224
+  sha512256
+  shake128
+  shake256
+  String toString()
+
 final class MlKem
   int get ciphertextLength
   Uint8List decapsulate(Uint8List decapsulationKey, Uint8List ciphertext)
@@ -83,6 +118,16 @@ final class MlKem
   static const MlKem mlKem512 = MlKem._(KemParameters.mlKem512)
   static const MlKem mlKem768 = MlKem._(KemParameters.mlKem768)
   String get name
+  static MlKem parameterSetOfDer(Uint8List der)
+  static MlKem parameterSetOfPem(String pem)
+  MlKemKeyPair privateKeyFromDer(Uint8List der)
+  MlKemKeyPair privateKeyFromPem(String pem)
+  Uint8List privateKeyToDer(MlKemKeyPair keyPair)
+  String privateKeyToPem(MlKemKeyPair keyPair)
+  Uint8List publicKeyFromDer(Uint8List der)
+  Uint8List publicKeyFromPem(String pem)
+  Uint8List publicKeyToDer(Uint8List encapsulationKey)
+  String publicKeyToPem(Uint8List encapsulationKey)
   static const int seedLength = 64
   static const int sharedSecretLength = kemSymmetricLength
   String toString()

@@ -28,6 +28,12 @@ const List<int> _roundConstants = [
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2, //
 ];
 
+/// Initial hash value of SHA-224 (FIPS 180-4, section 5.3.2).
+const List<int> _sha224InitialState = [
+  0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, //
+  0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4, //
+];
+
 /// Length of a SHA-256 digest in bytes.
 const int sha256Length = 32;
 
@@ -37,7 +43,15 @@ const int sha256Length = 32;
 /// Key, which is computed over public data. Every intermediate value stays
 /// below 2^53, so the result is the same on the Dart VM and when compiled to
 /// JavaScript.
-Uint8List sha256(List<int> data) {
+Uint8List sha256(List<int> data) => _hash(data, _initialState, sha256Length);
+
+/// Returns the SHA-224 digest of [data] (FIPS 180-4), 28 bytes long.
+///
+/// The package uses it only as a pre-hash function of HashML-DSA, over the
+/// message to sign.
+Uint8List sha224(List<int> data) => _hash(data, _sha224InitialState, 28);
+
+Uint8List _hash(List<int> data, List<int> initialState, int digestLength) {
   final length = data.length;
   // The message, one byte 0x80, zero bytes, then the length in bits as a
   // 64-bit number, filling a whole number of 64-byte blocks.
@@ -48,7 +62,7 @@ Uint8List sha256(List<int> data) {
   view.setUint32(padded.length - 8, length >>> 29);
   view.setUint32(padded.length - 4, (length << 3) & _mask32);
 
-  final state = Uint32List.fromList(_initialState);
+  final state = Uint32List.fromList(initialState);
   final schedule = Uint32List(64);
   for (var offset = 0; offset < padded.length; offset += 64) {
     for (var t = 0; t < 16; t++) {
@@ -99,12 +113,11 @@ Uint8List sha256(List<int> data) {
     state[7] += h;
   }
 
-  final digest = Uint8List(sha256Length);
-  final output = ByteData.sublistView(digest);
+  final words = ByteData(sha256Length);
   for (var i = 0; i < 8; i++) {
-    output.setUint32(4 * i, state[i]);
+    words.setUint32(4 * i, state[i]);
   }
-  return digest;
+  return Uint8List.fromList(Uint8List.sublistView(words, 0, digestLength));
 }
 
 /// Rotates the 32-bit value [x] right by [n] bits.

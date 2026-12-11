@@ -627,4 +627,150 @@ void main() {
       check: expectAcceptedAndRejected,
     );
   });
+
+  for (final (name, kem, dsa) in [
+    ('ML-KEM-512', MlKem.mlKem512, null),
+    ('ML-DSA-44', null, MlDsa.mlDsa44),
+  ]) {
+    group('$name key files', () {
+      // The key of the public key file is its last bytes, after a header
+      // that depends only on the parameter set.
+      final Uint8List publicKey;
+      final Uint8List publicFile;
+      final Uint8List seedFile;
+      final Uint8List expandedFile;
+      final String privatePem;
+      if (kem != null) {
+        final pair = kem.keyPairFromSeed(pattern(64, 21));
+        publicKey = pair.encapsulationKey;
+        publicFile = kem.publicKeyToDer(publicKey);
+        seedFile = kem.privateKeyToDer(pair);
+        expandedFile = kem.privateKeyToDer(
+          kem.keyPairFromDecapsulationKey(pair.decapsulationKey),
+        );
+        privatePem = kem.privateKeyToPem(pair);
+      } else {
+        final pair = dsa!.keyPairFromSeed(pattern(32, 21));
+        publicKey = pair.publicKey;
+        publicFile = dsa.publicKeyToDer(publicKey);
+        seedFile = dsa.privateKeyToDer(pair);
+        expandedFile = dsa.privateKeyToDer(
+          dsa.keyPairFromPrivateKey(pair.privateKey),
+        );
+        privatePem = dsa.privateKeyToPem(pair);
+      }
+      final header = publicFile.length - publicKey.length;
+
+      Uint8List readPublic(Uint8List der) =>
+          kem?.publicKeyFromDer(der) ?? dsa!.publicKeyFromDer(der);
+
+      Uint8List rewritePrivate(Uint8List der) => kem != null
+          ? kem.privateKeyToDer(kem.privateKeyFromDer(der))
+          : dsa!.privateKeyToDer(dsa.privateKeyFromDer(der));
+
+      fuzzTest(
+        'a public key file is accepted only with its header and a valid key',
+        seed: 0x4b450001 + name.length,
+        rounds: 400,
+        round: (random, tally) {
+          final input = mutateBytes(random, publicFile, focusLength: header);
+          final key = tally.run(input, () => readPublic(input), _isInvalidKey);
+          final keyBytes = Uint8List.sublistView(
+            input,
+            input.length < publicKey.length
+                ? 0
+                : input.length - publicKey.length,
+          );
+          final expected =
+              input.length == publicFile.length &&
+              _sameBytes(
+                Uint8List.sublistView(input, 0, header),
+                Uint8List.sublistView(publicFile, 0, header),
+              ) &&
+              (kem == null ||
+                  _isReducedEncapsulationKey(keyBytes, _kemRank[kem.name]!));
+          expect(key != null, expected, reason: describeFuzzInput(input));
+          if (key != null) expect(key, keyBytes);
+        },
+        check: expectAcceptedAndRejected,
+      );
+
+      for (final (form, file, rounds) in [
+        ('seed', seedFile, 400),
+        ('expanded key', expandedFile, 60),
+      ]) {
+        fuzzTest(
+          'a private key file with the $form is accepted only in DER form',
+          seed: 0x4b450010 + name.length + rounds,
+          rounds: rounds,
+          round: (random, tally) {
+            final input = mutateBytes(
+              random,
+              file,
+              focusLength: file.length - (form == 'seed' ? 32 : 0),
+            );
+            final rewritten = tally.run(
+              input,
+              () => rewritePrivate(input),
+              _isInvalidKey,
+            );
+            // Every file the decoder accepts is written back unchanged:
+            // a length, a tag or a form that DER does not allow is refused.
+            if (rewritten != null) {
+              expect(rewritten, input, reason: describeFuzzInput(input));
+            }
+          },
+        );
+      }
+
+      fuzzTest(
+        'a private key in PEM is accepted or refused as documented',
+        seed: 0x4b450020 + name.length,
+        rounds: 300,
+        round: (random, tally) {
+          final units = mutateBytes(
+            random,
+            Uint8List.fromList(privatePem.codeUnits),
+          );
+          final input = String.fromCharCodes(units);
+          tally.run(
+            input,
+            () => kem != null
+                ? kem.privateKeyFromPem(input).decapsulationKey
+                : dsa!.privateKeyFromPem(input).privateKey,
+            _isInvalidKey,
+          );
+          tally.run(
+            input,
+            () => kem != null
+                ? MlKem.parameterSetOfPem(input)
+                : MlDsa.parameterSetOfPem(input),
+            _isInvalidKey,
+          );
+        },
+        check: (tally) => expect(tally.rejected, greaterThan(0)),
+      );
+
+      fuzzTest(
+        'the parameter set of a damaged file is found or refused',
+        seed: 0x4b450030 + name.length,
+        rounds: 400,
+        round: (random, tally) {
+          final input = mutateBytes(
+            random,
+            random.oneIn(2) ? publicFile : seedFile,
+            focusLength: 24,
+          );
+          tally.run(
+            input,
+            () => kem != null
+                ? MlKem.parameterSetOfDer(input)
+                : MlDsa.parameterSetOfDer(input),
+            _isInvalidKey,
+          );
+        },
+        check: expectAcceptedAndRejected,
+      );
+    });
+  }
 }

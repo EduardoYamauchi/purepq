@@ -21,9 +21,37 @@ const List<int> _sha512InitialState = [
   0x1f83d9ab, 0xfb41bd6b, 0x5be0cd19, 0x137e2179, //
 ];
 
-/// Shared engine behind [Sha384] and [Sha512] (FIPS 180-4).
+/// Initial hash value of SHA-512/224 (FIPS 180-4, section 5.3.6.1).
+const List<int> _sha512t224InitialState = [
+  0x8c3d37c8, 0x19544da2, 0x73e19966, 0x89dcd4d6, //
+  0x1dfab7ae, 0x32ff9c82, 0x679dd514, 0x582f9fcf, //
+  0x0f6d2b69, 0x7bd44da8, 0x77e36f73, 0x04c48942, //
+  0x3f9d85a8, 0x6a1d36c8, 0x1112e6ad, 0x91d692a1, //
+];
+
+/// Initial hash value of SHA-512/256 (FIPS 180-4, section 5.3.6.2).
+const List<int> _sha512t256InitialState = [
+  0x22312194, 0xfc2bf72c, 0x9f555fa3, 0xc84c64c2, //
+  0x2393b86b, 0x6f53b151, 0x96387719, 0x5940eabd, //
+  0x96283ee2, 0xa88effe3, 0xbe5e1e25, 0x53863992, //
+  0x2b0199fc, 0x2c85b8aa, 0x0eb72ddc, 0x81c52ca2, //
+];
+
+/// SHA-512/224 of [data] (FIPS 180-4), 28 bytes long.
 ///
-/// The two hashes run the same compression function and differ only in their
+/// The package uses it only as a pre-hash function of HashML-DSA.
+Uint8List sha512t224(List<int> data) =>
+    (_Sha512Truncated(_sha512t224InitialState, 28)..update(data)).digest();
+
+/// SHA-512/256 of [data] (FIPS 180-4), 32 bytes long.
+///
+/// The package uses it only as a pre-hash function of HashML-DSA.
+Uint8List sha512t256(List<int> data) =>
+    (_Sha512Truncated(_sha512t256InitialState, 32)..update(data)).digest();
+
+/// Shared engine behind [Sha384], [Sha512] and SHA-512/t (FIPS 180-4).
+///
+/// The hashes run the same compression function and differ only in their
 /// initial state and in how many output bytes they keep.
 ///
 /// Every 64-bit word is held as two 32-bit halves, so results are identical on
@@ -279,4 +307,10 @@ final class Sha512 extends Sha2 {
 
   /// Returns the SHA-512 digest of [data].
   static Uint8List hash(List<int> data) => (Sha512()..update(data)).digest();
+}
+
+/// SHA-512/t: the compression function of SHA-512 with its own initial
+/// state, truncated to the digest length (FIPS 180-4, section 6.7).
+final class _Sha512Truncated extends Sha2 {
+  _Sha512Truncated(super.initialState, super.digestLength) : super._();
 }

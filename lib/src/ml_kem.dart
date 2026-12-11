@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'errors.dart';
 import 'internal/bytes.dart';
+import 'internal/key_codec.dart';
+import 'internal/pem.dart';
 import 'mlkem/ml_kem_internal.dart';
 import 'mlkem/params.dart';
 
@@ -203,9 +205,150 @@ final class MlKem {
     return MlKemInternal.decapsulate(_parameters, decapsulationKey, ciphertext);
   }
 
+  /// Encodes [encapsulationKey] as a public key file in DER: a
+  /// SubjectPublicKeyInfo of RFC 5280 with the identifier of this parameter
+  /// set, as RFC 9935 specifies.
+  ///
+  /// Throws [InvalidKeyException] if the key is not a valid encapsulation
+  /// key of this parameter set.
+  Uint8List publicKeyToDer(Uint8List encapsulationKey) =>
+      _codec.encodePublicKey(_checkedEncapsulationKey(encapsulationKey));
+
+  /// Encodes [encapsulationKey] as a public key file in PEM, with the label
+  /// `PUBLIC KEY`.
+  ///
+  /// Throws [InvalidKeyException] if the key is not a valid encapsulation
+  /// key of this parameter set.
+  String publicKeyToPem(Uint8List encapsulationKey) =>
+      pemEncode(publicKeyLabel, publicKeyToDer(encapsulationKey));
+
+  /// Reads the encapsulation key from a public key file in DER.
+  ///
+  /// The file must name this parameter set. The key is checked as
+  /// [encapsulate] checks it.
+  ///
+  /// Throws [InvalidKeyException] if the file is malformed, names another
+  /// algorithm or holds an invalid key.
+  Uint8List publicKeyFromDer(Uint8List der) =>
+      _checkedEncapsulationKey(_codec.decodePublicKey(der));
+
+  /// Reads the encapsulation key from a public key file in PEM.
+  ///
+  /// Throws [InvalidKeyException] if the text is not one PEM block with the
+  /// label `PUBLIC KEY` or [publicKeyFromDer] rejects its content.
+  Uint8List publicKeyFromPem(String pem) =>
+      publicKeyFromDer(_codec.decodePem(publicKeyLabel, pem));
+
+  /// Encodes [keyPair] as a private key file in DER: a OneAsymmetricKey of
+  /// RFC 5958 (PKCS #8), as RFC 9935 specifies.
+  ///
+  /// The file holds only the 64-byte seed when the pair has one, the form
+  /// the RFC recommends, and the decapsulation key otherwise. The file is as
+  /// secret as the key.
+  ///
+  /// Throws [ArgumentError] if the pair belongs to another parameter set.
+  Uint8List privateKeyToDer(MlKemKeyPair keyPair) {
+    if (!identical(keyPair.parameterSet, this)) {
+      throw ArgumentError.value(
+        keyPair.parameterSet.name,
+        'keyPair.parameterSet',
+        'Expected a $name key pair',
+      );
+    }
+    return _codec.encodePrivateKey(
+      seed: keyPair.seed,
+      expandedKey: keyPair.decapsulationKey,
+    );
+  }
+
+  /// Encodes [keyPair] as a private key file in PEM, with the label
+  /// `PRIVATE KEY`.
+  ///
+  /// The PEM text is computed without tables indexed by the key.
+  ///
+  /// Throws [ArgumentError] if the pair belongs to another parameter set.
+  String privateKeyToPem(MlKemKeyPair keyPair) =>
+      pemEncode(privateKeyLabel, privateKeyToDer(keyPair));
+
+  /// Reads a key pair from a private key file in DER.
+  ///
+  /// The three forms of RFC 9935 are accepted: the seed, the decapsulation
+  /// key, and both. A seed is expanded with [keyPairFromSeed]. A
+  /// decapsulation key alone is checked as [keyPairFromDecapsulationKey]
+  /// checks it. When the file holds both, the decapsulation key must be the
+  /// one the seed gives.
+  ///
+  /// Throws [InvalidKeyException] if the file is malformed, names another
+  /// algorithm or holds an invalid or inconsistent key.
+  MlKemKeyPair privateKeyFromDer(Uint8List der) {
+    final (seed, expandedKey) = _codec.decodePrivateKey(der);
+    if (seed == null) return keyPairFromDecapsulationKey(expandedKey!);
+    final keyPair = keyPairFromSeed(seed);
+    _codec.checkConsistency(keyPair.decapsulationKey, expandedKey);
+    return keyPair;
+  }
+
+  /// Reads a key pair from a private key file in PEM.
+  ///
+  /// The Base64 text is decoded without tables indexed by the key.
+  ///
+  /// Throws [InvalidKeyException] if the text is not one PEM block with the
+  /// label `PRIVATE KEY` or [privateKeyFromDer] rejects its content.
+  MlKemKeyPair privateKeyFromPem(String pem) =>
+      privateKeyFromDer(_codec.decodePem(privateKeyLabel, pem));
+
+  /// The parameter set a key file in DER, public or private, names.
+  ///
+  /// Use it to pick the instance whose methods read the file. Only the
+  /// identifier of the algorithm is read here.
+  ///
+  /// Throws [InvalidKeyException] if the file is malformed or names an
+  /// algorithm other than ML-KEM.
+  static MlKem parameterSetOfDer(Uint8List der) {
+    final algorithm = keyFileAlgorithm(der);
+    for (final parameterSet in values) {
+      if (parameterSet._codec.matches(algorithm)) return parameterSet;
+    }
+    throw const InvalidKeyException('The key file is not an ML-KEM key.');
+  }
+
+  /// The parameter set a key file in PEM, public or private, names.
+  ///
+  /// Throws [InvalidKeyException] if the text is not one PEM block with the
+  /// label `PUBLIC KEY` or `PRIVATE KEY`, or [parameterSetOfDer] rejects its
+  /// content.
+  static MlKem parameterSetOfPem(String pem) =>
+      parameterSetOfDer(keyFilePem(pem).$1);
+
+  KeyCodec get _codec => switch (_parameters) {
+    KemParameters.mlKem512 => _codec512,
+    KemParameters.mlKem768 => _codec768,
+    _ => _codec1024,
+  };
+
+  Uint8List _checkedEncapsulationKey(Uint8List encapsulationKey) {
+    if (!MlKemInternal.isValidEncapsulationKey(_parameters, encapsulationKey)) {
+      throw InvalidKeyException('Not a valid $name encapsulation key.');
+    }
+    return encapsulationKey;
+  }
+
   @override
   String toString() => name;
 }
+
+final KeyCodec _codec512 = _kemCodec(KemParameters.mlKem512, 1);
+final KeyCodec _codec768 = _kemCodec(KemParameters.mlKem768, 2);
+final KeyCodec _codec1024 = _kemCodec(KemParameters.mlKem1024, 3);
+
+/// The codec of an ML-KEM parameter set, whose object identifier is
+/// 2.16.840.1.101.3.4.4.[leaf] (RFC 9935).
+KeyCodec _kemCodec(KemParameters parameters, int leaf) => KeyCodec(
+  name: parameters.name,
+  objectIdentifier: nistObjectIdentifier(4, leaf),
+  seedLength: MlKem.seedLength,
+  expandedKeyLength: parameters.decapsulationKeyLength,
+);
 
 /// An ML-KEM key pair.
 final class MlKemKeyPair {
